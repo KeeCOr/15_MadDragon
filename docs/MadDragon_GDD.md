@@ -1,5 +1,31 @@
 # MadDragon
 
+<!-- PORTFOLIO-GDD-20261104:START -->
+## 2026-11-04 구현 대조 및 GDD 현행화
+
+- **현재 제품 정의**: 배치·타워·버프와 짧은 레이드 결과 판단을 연결하는 Unity전략/디펜스프로토타입.
+- **핵심 경험 / 흐름**: 유닛/건물배치 → 제한시간내기지/웨이브전투 → 손실·보상회고 → 성장/재배치.
+- **이번 확인 소스**: C:\work\project-resume\games\15_MD
+- **소스 버전**: 0.6.2
+- **확인 시 Git 기준**: backup/2026-10-02-local / 88874ed031a7549efa65b0cf2c7787391f66c405
+- **현재 작업 상태**: 커밋되지 않은 변경 있음. 완료·원격 반영과 구분한다.
+- **이번 검증 범위**: 2026-11-04 문서·선택 소스·Git 메타데이터 읽기 확인. 제품 테스트·빌드 재실행 없음. 과거 PASS 날짜를 오늘로 갱신하지 않음.
+- **구현 / 문서 근거 [existing_document_report]**: MobileBattleHud상단을TIME25%/OBJECTIVE42%/REWARD33% 세영역으로분리하고BattlePriorityModel이음수보정·시간위험단계를결정한다는2026-09-21기록.
+- **근거 파일**: C:/work/project-resume/games/15_MD/docs/MadDragon_GDD.md
+- **구현 / 문서 근거 [existing_document_report]**: RaidResultPanelText가레이드손실요약과다음행동힌트를제공한다는기존next instruction기록.
+- **근거 파일**: C:/work/project-resume/games/15_MD/docs/next_improvement_instruction.md
+- **구현 / 문서 근거 [existing_document_report]**: 위험·자원·즉시행동3영역명세중BattlePriorityModel.Build의추가정보실제연결은후속후보로남아있다.
+- **근거 파일**: C:/work/project-resume/games/15_MD/docs/next_improvement_instruction.md
+- **이전 검증 기록 (이번 재실행 아님)**: 2026-09-21 순수C#HUD스모크11/11기록; Unity검증아님.
+- **이전 검증 기록 (이번 재실행 아님)**: 2026-07-03 기존next instruction은Raid결과4시나리오독립검사, Unitycompile/build return0로그를인용함; 이번감사재실행없음.
+- **미완료 / 제한**: TestBootstrap혼합인코딩주의. 기존HOLD문구는2026-11-03Unity재개승인과구분하되실행통과로대체하지않는다.
+- **미완료 / 제한**: 16:9/18:9/20:9 실제HUD및현재소스와기존0.6.2EXE대응미검증.
+- **다음 행동**: 현재Unity환경에서세영역HUD와결과패널실제씬을먼저확인하고혼합인코딩파일은통째재저장하지않는다.
+
+<!-- PORTFOLIO-GDD-20261104:END -->
+
+
+
 - 문서 유형: 게임
 - 문서 버전: 1.0
 - 프로젝트 버전: v0.6.2 (portable exe 파일명 기준)
