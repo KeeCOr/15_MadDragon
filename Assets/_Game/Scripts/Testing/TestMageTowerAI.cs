@@ -3,6 +3,7 @@
 using UnityEngine;
 using MedievalRTS.Buildings;
 using MedievalRTS.Units;
+using MedievalRTS.Feedback;
 
 namespace MedievalRTS.Testing
 {
@@ -42,6 +43,7 @@ namespace MedievalRTS.Testing
                 if (u == null || !u.IsAlive) continue;
                 if (Vector3.Distance(transform.position, go.transform.position) <= _range)
                 {
+                    if (_damage > 0) BattleFeedback.Emit(BattleCue.Lightning, u.transform.position, transform.position + Vector3.up * 2);
                     u.TakeDamage(_damage);
                     hits++;
                 }

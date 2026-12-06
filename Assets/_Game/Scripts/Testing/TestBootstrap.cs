@@ -18,11 +18,16 @@ using MedievalRTS.Battle;
 using MedievalRTS.Economy;
 using MedievalRTS.UI;
 using MedievalRTS.Visuals;
+using MedievalRTS.Feedback;
+using LocalGameMetrics;
 
 namespace MedievalRTS.Testing
 {
     public class TestBootstrap : MonoBehaviour
     {
+        private GameMetrics _metrics;
+        private string _metricsRunId;
+        public string MetricsFilePath => _metrics?.FilePath;
         // ═══════════════════════════════════════════════════════
         //  유닛 정의
         // ═══════════════════════════════════════════════════════
@@ -52,6 +57,10 @@ namespace MedievalRTS.Testing
         private Phase _phase = Phase.Prep;
 
         private const float BattleTimeLimit = 180f;
+        private const float RaidScoutDuration = 12f;
+        private const int RaidScoutIndex = 3;
+        private bool _raidScoutAssigned;
+        private bool _raidScoutActive;
 
         private int   _gold  = 999999;
         private int   _valor = 0;
@@ -116,8 +125,8 @@ namespace MedievalRTS.Testing
         private readonly Text[]   _buyLabels = new Text[6];
 
         // 전투 HUD
-        private Text       _timerText, _valorHudText, _enemyHpText, _infoText;
-        private GameObject _unitTypeBar, _selectionBox;
+        private Text       _valorHudText;
+        private GameObject _unitTypeBar, _spellTray, _tacticsTray, _selectionBox;
         private Vector2    _dragStart;
         private bool       _isDragging;
         private readonly HashSet<GameObject>  _revealedBuildings = new HashSet<GameObject>();
@@ -146,7 +155,6 @@ namespace MedievalRTS.Testing
         private Text _resultText, _resultStatsText;
 
         // 전투 중 자원 현황 패널
-        private Text _statGoldText, _statValorText, _statBldgText;
 
         // 특수 건물 UI (준비 화면 우측)
         private readonly Button[] _specialBldgBtns = new Button[6];
@@ -162,6 +170,8 @@ namespace MedievalRTS.Testing
         private readonly Text[]   _spellBattleChargeLbls = new Text[5];
         private ResourceWallet _ownedResources;
         private ResourceStorageSystem _resourceStorage;
+        private ResourceWallet _battleStartOwnedResources;
+        private ResourceWallet _battleStartStoredResources;
         private CampaignHubScreen _campaignHubScreen;
         private BaseManagementScreen _baseManagementScreen;
         private AttackPrepScreen _attackPrepScreen;
@@ -172,6 +182,12 @@ namespace MedievalRTS.Testing
         // ═══════════════════════════════════════════════════════
         private void Start()
         {
+            _metrics=UnityMetrics.Create("game-15","metrics-15-20261121-v2",new Dictionary<string,Dictionary<string,string>> {
+                {"run_started",GameMetrics.Fields("scout_assigned","boolean","unit_count","number")},
+                {"run_ended",GameMetrics.Fields("earned_gold","number","earned_valor","number","destroyed_buildings","number","end_reason","string")},
+                {"resource_collected",GameMetrics.Fields("transaction_id","string","resource_id","string","amount","number","after","number","before","number","mode_id","string")},
+                {"upgrade_committed",GameMetrics.Fields("upgrade_id","string","valor_cost","number","before","number","after","number","mode_id","string")}
+            });
             BuildingEffectSystem.Reset();
             SpellSystem.Reset();
             _ownedResources = new ResourceWallet();
@@ -213,19 +229,12 @@ namespace MedievalRTS.Testing
             _elapsed += Time.deltaTime;
             float remaining = BattleTimeLimit - _elapsed;
             int remSec = Mathf.CeilToInt(Mathf.Max(remaining, 0f));
-            _timerText.text  = $"⏱ {remSec}s";
-            _timerText.color = remaining < 30f
-                ? (Mathf.FloorToInt(remaining * 2f) % 2 == 0 ? Color.red : Color.white)
-                : Color.white;
-            if (_defenseMode)
-                _enemyHpText.text = $"아군 성: {(_playerCastle != null ? _playerCastle.CurrentHp : 0)}";
-            else
-                _enemyHpText.text = $"적성: {(_enemyCastle != null ? _enemyCastle.CurrentHp : 0)}";
             _mobileBattleHud?.Refresh(
                 remSec,
                 _defenseMode ? (_playerCastle != null ? _playerCastle.CurrentHp : 0) : (_enemyCastle != null ? _enemyCastle.CurrentHp : 0),
                 _earnedGold,
-                _earnedValor);
+                _earnedValor,
+                _defenseMode);
 
             HandleInput();
             _playerUnits.RemoveAll(u => u == null || !u.GetComponent<Unit>().IsAlive);
@@ -690,6 +699,11 @@ namespace MedievalRTS.Testing
         // ═══════════════════════════════════════════════════════
         private void EnterBattle()
         {
+            bool metricsAlreadyInBattle = _phase == Phase.Battle;
+            if (!metricsAlreadyInBattle) CaptureBattleResourceSnapshots();
+            _raidScoutActive = _raidScoutAssigned && CanAssignRaidScout();
+            _raidScoutAssigned = false;
+            if (_raidScoutActive) _roster[RaidScoutIndex]--;
             int total = 0;
             foreach (var c in _roster) total += c;
             // 공격 모드는 유닛 필요, 수비 모드는 타워만으로도 가능
@@ -708,8 +722,12 @@ namespace MedievalRTS.Testing
             _attackPrepScreen?.SetVisible(false);
             _mobileBattleHud?.SetVisible(true);
             _battleHud.SetActive(true);
-            _upgradePanel.SetActive(true);
+            _upgradePanel.SetActive(false);
+            ShowBattleTray(_unitTypeBar);
             _phase = Phase.Battle;
+            MedievalRTS.UI.NpcAdvisor.Record("launch");
+            if(!metricsAlreadyInBattle) _metricsRunId=_metrics?.StartRun(GameMetrics.Params("mode_id",_defenseMode?"defense":"attack",
+                "scout_assigned",_raidScoutActive,"unit_count",total));
             BuildingEffectSystem.TreasuryAlive = BuildingEffectSystem.GetLevel(SpecialBuildingType.Treasury) > 0;
             RefreshSpellBattleBtns();
 
@@ -733,6 +751,7 @@ namespace MedievalRTS.Testing
             {
                 EnsureFogVisualLayer();
                 DeployArmy();
+                if (_raidScoutActive) SetInfo("Scout intel active: enemy approach revealed for 12 seconds.");
                 StartCoroutine(SpawnInitialEnemyForce());
                 StartCoroutine(FogOfWarRoutine());
             }
@@ -1051,6 +1070,8 @@ namespace MedievalRTS.Testing
             {
                 yield return wait;
                 var sources = new List<(Vector3 p, float r)>();
+                if (_raidScoutActive && _elapsed < RaidScoutDuration)
+                    sources.Add((new Vector3(9f, 0f, 0f), 10f));
                 foreach (var ai in _playerUnits)
                 {
                     if (ai == null) continue;
@@ -1216,7 +1237,7 @@ namespace MedievalRTS.Testing
             bool lmbUp   = Input.GetMouseButtonUp(0);
             bool rmb     = Input.GetMouseButtonDown(1);
 
-            bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            bool overUI = MedievalRTS.UI.NpcAdvisor.PointerOverGuide || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject());
 
             // ── 수비 진형 구성: 건물 배치 선택 취소 (우클릭) ──────────
             if (_defenseSetupActive && _selectedPlaceBldg >= 0 && rmb)
@@ -1476,22 +1497,21 @@ namespace MedievalRTS.Testing
                 if (_roster[i] > 0) types.Add(i);
             if (types.Count == 0) return;
 
-            Lbl(_unitTypeBar, "TypeLbl", new Vector2(0f, 0.5f), new Vector2(52, 0),
-                new Vector2(90, 40), "종류 선택:", 13, new Color(0.8f,0.8f,0.8f));
+            Lbl(_unitTypeBar, "TypeLbl", new Vector2(0f, 1f), new Vector2(24, -12),
+                new Vector2(600, 26), "병력 선택  ·  같은 종류의 대기 병력을 선택합니다", 18, Color.white);
 
-            float btnW = 130f, gap = 8f;
-            float totalW = btnW * types.Count + gap * (types.Count - 1);
-            float startX = 105f - totalW / 2f + btnW / 2f; // 라벨 오른쪽부터
+            float btnW = 182f, gap = 12f;
 
             for (int ti = 0; ti < types.Count; ti++)
             {
                 int idx = types[ti];
-                float x = startX + ti * (btnW + gap);
-                Color c = Defs[idx].color * 0.55f; c.a = 1f;
-                Btn(_unitTypeBar, $"Type{idx}", new Vector2(0f, 0.5f),
-                    new Vector2(x, 0), new Vector2(btnW, 48),
-                    $"{Defs[idx].name}  ×{_roster[idx]}", c,
+                float x = 24 + ti * (btnW + gap);
+                var button = Btn(_unitTypeBar, $"Type{idx}", Vector2.zero,
+                    new Vector2(x, 14), new Vector2(btnW, 76),
+                    $"{Defs[idx].name}\n{_roster[idx]}명", MobileHudTheme.SecondaryButton,
                     () => SelectUnitsByType(idx));
+                button.GetComponentInChildren<Text>().fontSize = 18;
+                AddButtonArt(button, UnitArtKey(idx), new Vector2(-58,0), new Vector2(48,64), true);
             }
         }
 
@@ -1591,17 +1611,32 @@ namespace MedievalRTS.Testing
         {
             if (_phase == Phase.GameOver) return;
             _phase = Phase.GameOver;
+            string reasonId=reason=="시간 초과"?"timeout":reason=="전군 전멸"?"army_lost":reason=="전 파 격퇴!"?"waves_defeated":
+                reason=="아군 성 함락!"?"castle_lost":reason=="적 성 점령!"?"castle_captured":reason=="완전 정복!"?"all_captured":"other";
+            _metrics?.EndRun(victory?"win":"loss",GameMetrics.Params("earned_gold",_earnedGold,"earned_valor",_earnedValor,
+                "destroyed_buildings",_destroyedBuildings,"end_reason",reasonId),new MetricContext {RunId=_metricsRunId,ScreenId="result"});
             SetFogVisualLayerVisible(false);
             Time.timeScale = 0.25f;
+            _mobileBattleHud?.SetVisible(false);
+            _battleHud.SetActive(false);
+            _upgradePanel.SetActive(false);
             _resultPanel.SetActive(true);
-            var raidSummary = RaidResultSummaryModel.Create(BuildCurrentRaidForecast());
+            _resultPanel.transform.SetAsLastSibling();
+            var futureForecast = BuildCurrentRaidForecast();
+            var raidSummary = futureForecast == null ? null : RaidResultSummaryModel.Create(futureForecast);
+            var resourceLedger = RaidResultResourceLedger.Create(
+                _battleStartOwnedResources,
+                CreateLedgerWalletSnapshot(),
+                _battleStartStoredResources,
+                _resourceStorage?.Stored?.Copy());
             var resultText = RaidResultPanelText.Create(
                 victory,
                 reason,
                 _destroyedBuildings,
                 _earnedGold,
                 _earnedValor,
-                raidSummary);
+                raidSummary,
+                resourceLedger);
 
             _resultText.text = resultText.Title;
             _resultText.color = victory ? Color.yellow : Color.red;
@@ -1616,18 +1651,22 @@ namespace MedievalRTS.Testing
 
         private UpgDef[] GetUpgrades() => new[]
         {
-            new UpgDef{label="🏇 기병 해금\nValor 1",  cost=1, action=()=>{ _unlocked.Add(4); }},
-            new UpgDef{label="⚙ 공성기 해금\nValor 2", cost=2, action=()=>{ _unlocked.Add(5); }},
-            new UpgDef{label="⚔ 전술 훈련\nValor 1",   cost=1, action=()=>{ _dmgMult += 0.3f; SetInfo("공격력 +30%!"); }},
-            new UpgDef{label="🛡 방어 강화\nValor 2",   cost=2, action=()=>{ SetInfo("방어 강화 완료!"); }},
+            new UpgDef{label="기병 해금\n무공 1",  cost=1, action=()=>{ _unlocked.Add(4); }},
+            new UpgDef{label="공성기 해금\n무공 2", cost=2, action=()=>{ _unlocked.Add(5); }},
+            new UpgDef{label="전술 훈련 · 공격력 +30%\n무공 1",   cost=1, action=()=>{ _dmgMult += 0.3f; SetInfo("공격력 +30%!"); }},
+            new UpgDef{label="방어 강화\n효과 준비 중 · 구매 불가", cost=2, action=null},
         };
 
         private void TryUpgrade(int idx)
         {
             var d = GetUpgrades();
-            if (idx >= d.Length || _valor < d[idx].cost) return;
+            if (idx < 0 || idx >= d.Length) return;
+            if (d[idx].action == null) { SetInfo("방어 강화는 아직 효과가 없어 구매할 수 없습니다."); return; }
+            if (_valor < d[idx].cost) return;
             _valor -= d[idx].cost;
             d[idx].action();
+            _metrics?.Record("upgrade_committed",GameMetrics.Params("upgrade_id","upgrade_"+idx,"valor_cost",d[idx].cost,
+                "before",_valor+d[idx].cost,"after",_valor,"mode_id",_defenseMode?"defense":"attack"),new MetricContext {RunId=_metricsRunId,ScreenId="battle"});
             RefreshUpgradeBtns();
         }
 
@@ -1654,7 +1693,6 @@ namespace MedievalRTS.Testing
             BuildPrepPanel();
             BuildBattleHud();
             BuildUpgradePanel();
-            BuildStatPanel();
             BuildResultPanel();
             BuildSelectionBox();
             BuildDefenseSetupHud();
@@ -1670,7 +1708,7 @@ namespace MedievalRTS.Testing
         {
             _campaignHubScreen = new CampaignHubScreen(_canvas, _font, EnterBattle, ShowAttackPrep, ShowBaseManagement);
             _baseManagementScreen = new BaseManagementScreen(_canvas, _font, CollectStoredResources, ShowCampaignHub);
-            _attackPrepScreen = new AttackPrepScreen(_canvas, _font, EnterBattle, ShowArmyEditor, ShowBaseManagement, ShowCampaignHub);
+            _attackPrepScreen = new AttackPrepScreen(_canvas, _font, EnterBattle, ShowArmyEditor, ShowBaseManagement, ShowCampaignHub, ToggleRaidScout);
             _mobileBattleHud = new MobileBattleHud(_canvas, _font);
             _mobileBattleHud.SetCommandHandler(HandleMobileBattleCommand);
             _campaignHubScreen.SetVisible(false);
@@ -1684,6 +1722,10 @@ namespace MedievalRTS.Testing
             if (_phase != Phase.Battle) return;
             _pendingSpell = -1;
             HideSpellRangeCircle();
+            if (command == MobileBattleHud.CommandKind.Army) { ToggleBattleTray(_unitTypeBar); return; }
+            if (command == MobileBattleHud.CommandKind.Tactics) { ToggleBattleTray(_tacticsTray); return; }
+            if (command == MobileBattleHud.CommandKind.Upgrades) { ToggleBattleTray(_upgradePanel); return; }
+            if (command != MobileBattleHud.CommandKind.Spells) ShowBattleTray(null);
 
             switch (command)
             {
@@ -1724,6 +1766,9 @@ namespace MedievalRTS.Testing
                     break;
 
                 case MobileBattleHud.CommandKind.Spells:
+                    bool openingSpells = !_spellTray.activeSelf;
+                    ToggleBattleTray(_spellTray);
+                    if (!openingSpells) return;
                     for (int i = 0; i < SpellSystem.Defs.Length; i++)
                     {
                         if (!SpellSystem.HasCharge((SpellType)i)) continue;
@@ -1733,6 +1778,16 @@ namespace MedievalRTS.Testing
                     SetInfo("No spell charges available.");
                     break;
             }
+        }
+
+        private void ToggleBattleTray(GameObject tray) { ShowBattleTray(tray.activeSelf ? null : tray); }
+
+        private void ShowBattleTray(GameObject tray)
+        {
+            _unitTypeBar.SetActive(tray == _unitTypeBar);
+            _spellTray.SetActive(tray == _spellTray);
+            _tacticsTray.SetActive(tray == _tacticsTray);
+            _upgradePanel.SetActive(tray == _upgradePanel);
         }
         private void ShowCampaignHub()
         {
@@ -1752,6 +1807,21 @@ namespace MedievalRTS.Testing
             _baseManagementScreen?.SetVisible(false);
             _attackPrepScreen?.SetVisible(true);
             _prepPanel.SetActive(false);
+            RefreshMobileLoopScreens();
+        }
+
+        private bool CanAssignRaidScout()
+        {
+            if (_phase != Phase.Prep || _defenseMode || _roster[RaidScoutIndex] == 0) return false;
+            int available = 0;
+            foreach (int count in _roster) available += count;
+            return available > 1;
+        }
+
+        private void ToggleRaidScout()
+        {
+            if (!CanAssignRaidScout()) return;
+            _raidScoutAssigned = !_raidScoutAssigned;
             RefreshMobileLoopScreens();
         }
 
@@ -1786,17 +1856,38 @@ namespace MedievalRTS.Testing
                 _resourceStorage.ProtectionRate);
         }
 
+        private void CaptureBattleResourceSnapshots()
+        {
+            _battleStartOwnedResources = CreateLedgerWalletSnapshot();
+            _battleStartStoredResources = _resourceStorage?.Stored?.Copy();
+        }
+
+        private ResourceWallet CreateLedgerWalletSnapshot()
+        {
+            if (_ownedResources == null) return null;
+
+            // The result ledger is display-only. Keep forecast inputs and the live wallet untouched.
+            var snapshot = _ownedResources.Copy();
+            snapshot.Set(ResourceType.Gold, _gold);
+            snapshot.Set(ResourceType.Honor, _valor);
+            return snapshot;
+        }
+
         private void RefreshMobileLoopScreens()
         {
             if (_ownedResources == null || _resourceStorage == null) return;
 
             SyncOwnedResources();
             var forecast = BuildCurrentRaidForecast();
-            _campaignHubScreen?.Refresh(_ownedResources, _resourceStorage.Stored, forecast);
+            _campaignHubScreen?.Refresh(_ownedResources, _resourceStorage.Stored, forecast, BuildRosterSummary(), _defenseMode);
             _attackPrepScreen?.Refresh(
                 BuildRosterSummary(),
-                "Fireball / Heal / Freeze",
-                "Expected defense: walls, towers, central keep");
+                BuildSpellSummary(),
+                CanAssignRaidScout()
+                    ? (_raidScoutAssigned ? "정찰병 1명 배정됨. 출전 병력에서 제외되며 적 접근로를 12초간 밝힙니다." : "정찰병 1명을 배정하면 적 접근로를 12초간 밝힙니다. 해당 정찰병은 전투에 배치되지 않습니다.")
+                    : "공격 모드에서 정찰병과 다른 병력이 있어야 배정할 수 있습니다.");
+            if (!CanAssignRaidScout()) _raidScoutAssigned = false;
+            _attackPrepScreen?.RefreshScout(_raidScoutAssigned, CanAssignRaidScout());
             _baseManagementScreen?.Refresh(
                 _ownedResources,
                 _resourceStorage.Stored,
@@ -1809,7 +1900,13 @@ namespace MedievalRTS.Testing
         {
             if (_resourceStorage == null || _ownedResources == null) return;
 
-            _resourceStorage.CollectAll(_ownedResources);
+            var metricsBefore=_ownedResources.Copy();
+            var metricsCollected=_resourceStorage.CollectAll(_ownedResources);
+            string transactionId=System.Guid.NewGuid().ToString("D");
+            foreach(var pair in metricsCollected.Amounts)
+                if(pair.Value>0) _metrics?.Record("resource_collected",GameMetrics.Params("transaction_id",transactionId,
+                    "resource_id",pair.Key.ToString().ToLowerInvariant(),"amount",_ownedResources.Get(pair.Key)-metricsBefore.Get(pair.Key),"after",_ownedResources.Get(pair.Key),
+                    "before",metricsBefore.Get(pair.Key),"mode_id",_defenseMode?"defense":"attack"),new MetricContext {ScreenId="base"});
             _gold = _ownedResources.Get(ResourceType.Gold);
             RefreshPrepGold();
             RefreshBuyBtns();
@@ -1827,7 +1924,18 @@ namespace MedievalRTS.Testing
                 if (sb.Length > 0) sb.Append(" / ");
                 sb.Append($"{Defs[i].name} x{_roster[i]}");
             }
-            return sb.Length == 0 ? "No troops selected" : sb.ToString();
+            return sb.Length == 0 ? "편성 병력 없음" : sb.ToString();
+        }
+
+        private string BuildSpellSummary()
+        {
+            var text = new StringBuilder();
+            for (int i = 0; i < SpellSystem.Defs.Length; i++)
+            {
+                if (i > 0) text.Append("\n");
+                text.Append($"{SpellSystem.Defs[i].name}  {SpellSystem.GetCharges((SpellType)i)}회");
+            }
+            return text.ToString();
         }
 
         // ── 준비 화면 ─────────────────────────────────────────
@@ -1838,22 +1946,23 @@ namespace MedievalRTS.Testing
 
             var a = new Vector2(0.5f, 1f); // 상단 중앙 앵커
 
-            Lbl(_prepPanel, "Title", a, new Vector2(0, -38),
-                new Vector2(480, 52), "⚔  전투 준비", 36, Color.white);
+            Lbl(_prepPanel, "Title", a, new Vector2(0, -24),
+                new Vector2(480, 44), "병력 편성", 28, Color.white);
 
-            _prepGoldText = Lbl(_prepPanel, "Gold", a, new Vector2(0, -100),
+            _prepGoldText = Lbl(_prepPanel, "Gold", a, new Vector2(440, -34),
                 new Vector2(260, 38), $"{_gold}", 24, Color.yellow);
             AddLabelArt(_prepGoldText, "Icons/gold", new Vector2(-48f, 0f), new Vector2(30f, 30f));
 
             // 공격/수비 모드 토글
-            _modeToggleBtn = Btn(_prepPanel, "ModeToggle", a, new Vector2(0, -138),
-                new Vector2(260, 36), "공격 모드 ▶", new Color(0.15f, 0.4f, 0.15f), ToggleMode);
+            _modeToggleBtn = Btn(_prepPanel, "ModeToggle", a, new Vector2(0, -90),
+                new Vector2(260, 60), "공격 모드 ▶", new Color(0.15f, 0.4f, 0.15f), ToggleMode);
             _modeToggleLbl = _modeToggleBtn.GetComponentInChildren<Text>();
+            _modeToggleLbl.fontSize = 18;
 
             // 유닛 구매 버튼 — 3열 2행
-            Vector2 btnSize = new Vector2(200, 90);
-            float colW = 215f, startX = -215f;
-            float row1Y = -210f, row2Y = -310f;
+            Vector2 btnSize = new Vector2(260, 80);
+            float colW = 276f, startX = -276f;
+            float row1Y = -170f, row2Y = -258f;
 
             for (int i = 0; i < Defs.Length; i++)
             {
@@ -1863,7 +1972,8 @@ namespace MedievalRTS.Testing
                 float y = row == 0 ? row1Y : row2Y;
                 var b = Btn(_prepPanel, $"Buy{i}", a, new Vector2(x, y), btnSize,
                     BuildBuyLabel(i), BuyColor(i), () => BuyUnit(idx));
-                AddButtonArt(b, UnitArtKey(i), new Vector2(-68f, 0f), new Vector2(58f, 76f), reserveLeftTextSpace: true);
+                AddButtonArt(b, UnitArtKey(i), new Vector2(-96f, 0f), new Vector2(58f, 76f), reserveLeftTextSpace: true);
+                b.GetComponentInChildren<Text>().fontSize = 18;
                 _buyBtns[i]   = b;
                 _buyLabels[i] = b.GetComponentInChildren<Text>();
             }
@@ -1875,10 +1985,10 @@ namespace MedievalRTS.Testing
             ssRt.anchorMin = ssRt.anchorMax = ssRt.pivot = a;
             ssRt.anchoredPosition = Vector2.zero; ssRt.sizeDelta = Vector2.zero;
 
-            Lbl(_spellSectionRoot, "SpellSec", a, new Vector2(0, -390),
-                new Vector2(400, 30), "── 마법 구매 ──", 17, new Color(0.55f, 0.78f, 1f));
+            Lbl(_spellSectionRoot, "SpellSec", a, new Vector2(0, -350),
+                new Vector2(400, 30), "마법 준비", 17, new Color(0.55f, 0.78f, 1f));
 
-            float spellRow1Y = -458f, spellRow2Y = -560f;
+            float spellRow1Y = -390f, spellRow2Y = -478f;
             for (int i = 0; i < 5; i++)
             {
                 int si = i;
@@ -1886,24 +1996,28 @@ namespace MedievalRTS.Testing
                 float sy = i < 3 ? spellRow1Y : spellRow2Y;
                 var sb = Btn(_spellSectionRoot, $"SpellBuy{i}", a, new Vector2(sx, sy), btnSize,
                     BuildSpellBuyLabel(i), SpellBuyColor(i), () => TryBuySpell(si));
-                AddButtonArt(sb, SpellArtKey(i), new Vector2(-68f, 0f), new Vector2(58f, 58f), reserveLeftTextSpace: true);
+                AddButtonArt(sb, SpellArtKey(i), new Vector2(-96f, 0f), new Vector2(58f, 58f), reserveLeftTextSpace: true);
+                sb.GetComponentInChildren<Text>().fontSize = 18;
                 _spellBuyBtns[i] = sb;
                 _spellBuyLbls[i] = sb.GetComponentInChildren<Text>();
             }
 
-            _rosterText = Lbl(_prepPanel, "Roster", a, new Vector2(0, -632),
+            _rosterText = Lbl(_prepPanel, "Roster", a, new Vector2(0, -574),
                 new Vector2(720, 36), "병력 없음", 20, new Color(0.9f, 0.9f, 0.8f));
             if (_rosterText != null) _rosterText.alignment = TextAnchor.UpperCenter;
 
             Btn(_prepPanel, "HubBtn", new Vector2(0f, 1f), new Vector2(70f, -34f),
-                new Vector2(120f, 44f), "Hub", MobileHudTheme.SecondaryButton, ShowCampaignHub);
+                new Vector2(120f, 60f), "지휘소", MobileHudTheme.SecondaryButton, ShowCampaignHub);
             Btn(_prepPanel, "BaseBtn", new Vector2(0f, 1f), new Vector2(200f, -34f),
-                new Vector2(120f, 44f), "Base", MobileHudTheme.PrimaryButton, ShowBaseManagement);
+                new Vector2(120f, 60f), "기지", MobileHudTheme.PrimaryButton, ShowBaseManagement);
 
-            _startBattleBtn = Btn(_prepPanel, "StartBtn", a, new Vector2(0, -681),
+            _startBattleBtn = Btn(_prepPanel, "StartBtn", a, new Vector2(0, -636),
                 new Vector2(250, 66), "출전! ▶", new Color(0.1f, 0.55f, 0.15f), EnterBattle);
-            _enterSetupBtn = Btn(_prepPanel, "SetupBtn", a, new Vector2(0, -681),
+            _enterSetupBtn = Btn(_prepPanel, "SetupBtn", a, new Vector2(0, -636),
                 new Vector2(250, 66), "진형 구성 시작 ▶", new Color(0.55f, 0.3f, 0.05f), EnterDefenseSetup);
+
+            _startBattleBtn.GetComponentInChildren<Text>().fontSize = 20;
+            _enterSetupBtn.GetComponentInChildren<Text>().fontSize = 20;
 
             // 우측 패널 — 특수 건물 (수비 모드 전용)
             _rightPanel = NewAnchoredPanel(_prepPanel, "PrepRightPanel",
@@ -1922,8 +2036,8 @@ namespace MedievalRTS.Testing
             bool locked = i >= 4 && !BuildingEffectSystem.IsUnitUnlocked(i) && !_unlocked.Contains(i);
             int  effCost = Mathf.RoundToInt(d.cost * BuildingEffectSystem.GetCostMultiplier());
             string lockInfo = i == 4 ? "여인숙 Lv1+" : "여인숙 Lv2+";
-            string sub = locked ? $"🔒 {lockInfo}" : $"{effCost}G";
-            return $"[{d.name}]  {d.desc}\n{sub}   보유: {_roster[i]}";
+            string sub = locked ? $"잠김: {lockInfo}" : $"{effCost}G";
+            return $"{d.name} · {d.desc}\n{sub}   보유 {_roster[i]}";
         }
 
         private Color BuyColor(int i)
@@ -2056,15 +2170,14 @@ namespace MedievalRTS.Testing
             int charges = SpellSystem.GetCharges((SpellType)i);
             bool maxed  = charges >= def.maxCharges;
             string chargeStr = maxed ? "MAX" : $"{charges}/{def.maxCharges}회";
-            return $"[{def.name}]  {def.desc}\n보유: {chargeStr}";
+            return $"{def.name}\n{SpellSystem.BuyCost((SpellType)i)}G · 보유 {chargeStr}";
         }
 
         private Color SpellBuyColor(int i)
         {
             var def = SpellSystem.Defs[i];
             if (SpellSystem.GetCharges((SpellType)i) >= def.maxCharges) return new Color(0.12f, 0.24f, 0.12f);
-            Color c = def.uiColor * 0.5f; c.a = 1f;
-            return c;
+            return _gold >= SpellSystem.BuyCost((SpellType)i) ? MobileHudTheme.PrimaryButton : MobileHudTheme.SecondaryButton;
         }
 
         private void TryBuySpell(int si)
@@ -2110,8 +2223,8 @@ namespace MedievalRTS.Testing
                     _spellBattleChargeLbls[i].text = BuildSpellBattleLabel(i);
                 if (_spellBattleBtns[i] != null)
                 {
-                    Color c = SpellSystem.Defs[i].uiColor * (hasCharge ? 0.55f : 0.2f); c.a = 1f;
-                    _spellBattleBtns[i].GetComponent<Image>().color = c;
+                    _spellBattleBtns[i].interactable = hasCharge;
+                    _spellBattleBtns[i].GetComponent<Image>().color = hasCharge ? MobileHudTheme.Gold : MobileHudTheme.SecondaryButton;
                 }
             }
         }
@@ -2122,6 +2235,7 @@ namespace MedievalRTS.Testing
             switch ((SpellType)si)
             {
                 case SpellType.Fireball:
+                    BattleFeedback.Emit(BattleCue.Fireball, worldPos);
                     foreach (var go in GameObject.FindGameObjectsWithTag("EnemyUnit"))
                         if (Vector3.Distance(go.transform.position, worldPos) <= 3f)
                             go.GetComponent<Unit>()?.TakeDamage(120);
@@ -2145,6 +2259,8 @@ namespace MedievalRTS.Testing
                     }
                     if (ltTarget != null)
                     {
+                        if ((ltTarget.GetComponent<Unit>()?.IsAlive ?? false) || (ltTarget.GetComponent<Building>()?.IsAlive ?? false))
+                            BattleFeedback.Emit(BattleCue.Lightning, ltTarget.position);
                         ltTarget.GetComponent<Unit>()?.TakeDamage(200);
                         ltTarget.GetComponent<Building>()?.TakeDamage(200);
                         ShowResourcePopup(ltTarget.position, "번개!");
@@ -2185,7 +2301,10 @@ namespace MedievalRTS.Testing
             foreach (var go in GameObject.FindGameObjectsWithTag("EnemyUnit"))
             {
                 var ai = go.GetComponent<TestSimpleUnitAI>();
-                if (ai != null) ai.SpeedMultiplier = 0.5f;
+                if (ai != null) {
+                    if (go.GetComponent<Unit>()?.IsAlive ?? false) BattleFeedback.Emit(BattleCue.Freeze, go.transform.position);
+                    ai.SpeedMultiplier = 0.5f;
+                }
             }
             yield return new WaitForSeconds(duration);
             foreach (var go in GameObject.FindGameObjectsWithTag("EnemyUnit"))
@@ -2197,7 +2316,10 @@ namespace MedievalRTS.Testing
 
         private IEnumerator RagePlayerUnits(float duration)
         {
-            foreach (var ai in _playerUnits) if (ai != null) ai.DamageMultiplier += 0.5f;
+            foreach (var ai in _playerUnits) if (ai != null) {
+                if (ai.GetComponent<Unit>()?.IsAlive ?? false) BattleFeedback.Emit(BattleCue.Rage, ai.transform.position);
+                ai.DamageMultiplier += 0.5f;
+            }
             yield return new WaitForSeconds(duration);
             foreach (var ai in _playerUnits) if (ai != null) ai.DamageMultiplier = Mathf.Max(1f, ai.DamageMultiplier - 0.5f);
         }
@@ -2208,100 +2330,73 @@ namespace MedievalRTS.Testing
             _battleHud = new GameObject("BattleHud");
             _battleHud.transform.SetParent(_canvas.transform, false);
             var rt = _battleHud.AddComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.sizeDelta = Vector2.zero;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
 
-            // 상단 바 배경
-            var topBar = NewAnchoredPanel(_battleHud, "TopBar",
-                new Vector2(0,1), new Vector2(1,1), new Vector2(0,-48), Vector2.zero,
-                new Color(0,0,0,0.55f));
-
-            var tl = new Vector2(0f, 1f);
-            var tc = new Vector2(0.5f, 1f);
-            var tr = new Vector2(1f, 1f);
-
-            _timerText    = Lbl(topBar, "Timer",   tc, new Vector2(-60,-7), new Vector2(130,34), "⏱ 0s",    20, Color.white);
-            _valorHudText = Lbl(topBar, "Valor",   tl, new Vector2(10, -7), new Vector2(160,34), "무공: 0",  20, new Color(1f,0.8f,0.2f));
-            _enemyHpText  = Lbl(topBar, "EnemyHp", tr, new Vector2(-10,-7), new Vector2(220,34), "적성: 900",20, new Color(1f,0.4f,0.4f));
-            if (_enemyHpText != null) _enemyHpText.alignment = TextAnchor.UpperRight;
-
-            // 유닛 종류 선택 바 (동적 버튼은 DeployArmy에서 생성)
-            _unitTypeBar = NewAnchoredPanel(_battleHud, "UnitTypeBar",
-                new Vector2(0,0), new Vector2(1,0),
-                new Vector2(0,118), new Vector2(0,178),
-                new Color(0,0,0,0.4f));
-
-            // 마법 빠른 시전 바
-            var spellBar = NewAnchoredPanel(_battleHud, "SpellBar",
-                new Vector2(0,0), new Vector2(1,0),
-                new Vector2(0,178), new Vector2(0,232),
-                new Color(0.02f,0.04f,0.18f,0.88f));
-
-            Lbl(spellBar, "SpellLbl", new Vector2(0f,0.5f), new Vector2(46,0),
-                new Vector2(82,44), "마법:", 15, new Color(0.7f,0.8f,1f));
-
-            float spellBtnW = 150f, spellGap = 8f;
-            float spellTotalW = spellBtnW * 5 + spellGap * 4;
+            // One contextual tray sits above the command dock. Status and commands
+            // belong to MobileBattleHud; no second top/bottom HUD is drawn here.
+            _unitTypeBar = BuildBattleTray("UnitTypeBar");
+            _spellTray = BuildBattleTray("SpellBar");
+            Lbl(_spellTray, "Title", new Vector2(0,1), new Vector2(24,-12),
+                new Vector2(800,26), "마법  ·  마법 선택 후 전장을 누르세요 · 우클릭 취소", 18, Color.white);
             for (int i = 0; i < 5; i++)
             {
                 int si = i;
-                float x = -spellTotalW / 2f + spellBtnW / 2f + i * (spellBtnW + spellGap) + 50f;
-                Color sc = SpellSystem.Defs[i].uiColor * 0.35f; sc.a = 1f;
-                var sb = Btn(spellBar, $"SpellB{i}", new Vector2(0.5f,0.5f),
-                    new Vector2(x, 0), new Vector2(spellBtnW, 44),
-                    BuildSpellBattleLabel(i), sc, () => ActivateSpell(si));
-                _spellBattleBtns[i]      = sb;
-                _spellBattleChargeLbls[i] = sb.GetComponentInChildren<Text>();
+                var button = Btn(_spellTray, $"SpellB{i}", Vector2.zero,
+                    new Vector2(24 + i * 240,14), new Vector2(228,76),
+                    BuildSpellBattleLabel(i), MobileHudTheme.SecondaryButton, () => ActivateSpell(si));
+                button.GetComponentInChildren<Text>().fontSize = 18;
+                AddButtonArt(button, SpellArtKey(i), new Vector2(-76,0), new Vector2(50,50), true);
+                _spellBattleBtns[i] = button;
+                _spellBattleChargeLbls[i] = button.GetComponentInChildren<Text>();
             }
 
-            // 하단 안내 + 방향 버튼 배경
-            var botBar = NewAnchoredPanel(_battleHud, "BotBar",
-                new Vector2(0,0), new Vector2(1,0), Vector2.zero, new Vector2(0,118),
-                new Color(0,0,0,0.55f));
-
-            _infoText = Lbl(botBar, "Info", new Vector2(0.5f,1), new Vector2(0,-6),
-                new Vector2(800,28), "", 16, new Color(0.9f,0.9f,0.7f));
-            if (_infoText != null) _infoText.alignment = TextAnchor.UpperCenter;
-
-            // 방향 버튼 7개 (대기 유닛 일괄 파견)
-            var tactics = new (string lbl, Color col, System.Action act)[]
+            _tacticsTray = BuildBattleTray("TacticsTray");
+            Lbl(_tacticsTray, "Title", new Vector2(0,1), new Vector2(24,-12),
+                new Vector2(900,26), "전술 명령  ·  명령 대기 병력을 방향별로 파견합니다", 18, Color.white);
+            var tactics = new (string label, System.Action action)[]
             {
-                ("전군 선택",   new Color(0.2f,0.35f,0.55f), ()=>{ DeselectAll(); foreach(var u in _playerUnits) if(u!=null&&u.AwaitingOrders) Select(u); }),
-                ("전군 돌격",   new Color(0.65f,0.1f,0.1f),  ()=> OrderAwaitingUnits(u=>u.CommandAttack(_enemyCastle?.transform))),
-                ("좌측 공격",   new Color(0.2f,0.4f,0.22f),  ()=> OrderAwaitingUnits(u=>u.CommandMove(new Vector3(6,0, 7)))),
-                ("중앙 돌파",   new Color(0.2f,0.4f,0.22f),  ()=> OrderAwaitingUnits(u=>u.CommandMove(new Vector3(6,0, 0)))),
-                ("우측 공격",   new Color(0.2f,0.4f,0.22f),  ()=> OrderAwaitingUnits(u=>u.CommandMove(new Vector3(6,0,-7)))),
-                ("선택→목표",  new Color(0.35f,0.25f,0.5f),  ()=> SetInfo("우클릭으로 목표를 지정하세요")),
-                ("전군 자동",   new Color(0.3f,0.3f,0.3f),   ()=> OrderAwaitingUnits(u=>u.CommandAttack(null))),
+                ("전군 선택", ()=>{ DeselectAll(); foreach(var u in _playerUnits) if(u!=null&&u.AwaitingOrders) Select(u); }),
+                ("전군 돌격", ()=>OrderAwaitingUnits(u=>u.CommandAttack(_enemyCastle?.transform))),
+                ("좌측 공격", ()=>OrderAwaitingUnits(u=>u.CommandMove(new Vector3(6,0,7)))),
+                ("중앙 돌파", ()=>OrderAwaitingUnits(u=>u.CommandMove(new Vector3(6,0,0)))),
+                ("우측 공격", ()=>OrderAwaitingUnits(u=>u.CommandMove(new Vector3(6,0,-7)))),
+                ("선택 → 목표", ()=>SetInfo("우클릭으로 목표를 지정하세요")),
+                ("전군 자동", ()=>OrderAwaitingUnits(u=>u.CommandAttack(null))),
             };
-
-            float btnW = 130f, totalW = btnW * tactics.Length + 10f * (tactics.Length - 1);
             for (int i = 0; i < tactics.Length; i++)
             {
-                var (lbl, col, act) = tactics[i];
-                float x = -totalW / 2f + btnW / 2f + i * (btnW + 10f);
-                Btn(botBar, $"Tac{i}", new Vector2(0.5f,0), new Vector2(x, 10),
-                    new Vector2(btnW, 72), lbl, col, act);
+                var button = Btn(_tacticsTray, $"Tac{i}", Vector2.zero,
+                    new Vector2(24+i*174,14), new Vector2(162,76),
+                    tactics[i].label, MobileHudTheme.SecondaryButton, tactics[i].action);
+                button.GetComponentInChildren<Text>().fontSize = 18;
             }
+            _spellTray.SetActive(false);
+            _tacticsTray.SetActive(false);
         }
 
-        // ── 기지 개발 패널 (우측) ─────────────────────────────
+        private GameObject BuildBattleTray(string name)
+        {
+            return MobileUiFactory.CreatePanel(_battleHud, name, Vector2.zero, new Vector2(1,0),
+                new Vector2(12,132), new Vector2(-12,272), MobileHudTheme.PanelStrong);
+        }
+
         private void BuildUpgradePanel()
         {
-            _upgradePanel = NewAnchoredPanel(_canvas, "UpgradePanel",
-                new Vector2(1,0), new Vector2(1,1),
-                new Vector2(-185,118), Vector2.zero,
-                new Color(0.05f,0.05f,0.12f,0.88f));
-
-            Lbl(_upgradePanel, "Title", new Vector2(0.5f,1), new Vector2(0,-14),
-                new Vector2(175,32), "기지 개발", 18, Color.white);
-
+            _upgradePanel = MobileUiFactory.CreatePaintedPanel(_canvas, "UpgradePanel",
+                new Vector2(1,0), Vector2.one, new Vector2(-364,132), new Vector2(-12,-104));
+            Lbl(_upgradePanel, "Title", new Vector2(0,1), new Vector2(24,-34),
+                new Vector2(220,32), "기지 개발", 24, Color.white);
+            _valorHudText = Lbl(_upgradePanel, "Honor", new Vector2(0,1), new Vector2(24,-78),
+                new Vector2(304,28), "보유 무공 0", 18, MobileHudTheme.Gold);
             var defs = GetUpgrades();
             for (int i = 0; i < defs.Length; i++)
             {
                 int idx = i;
-                _upgBtns[i] = Btn(_upgradePanel, $"Upg{i}", new Vector2(0.5f,1),
-                    new Vector2(0, -54 - i * 88), new Vector2(168,80),
-                    defs[i].label, new Color(0.18f,0.18f,0.28f), ()=>TryUpgrade(idx));
+                _upgBtns[i] = Btn(_upgradePanel, $"Upg{i}", new Vector2(.5f,1),
+                    new Vector2(0,-118-i*82), new Vector2(304,72),
+                    defs[i].label, MobileHudTheme.SecondaryButton, ()=>TryUpgrade(idx));
+                _upgBtns[i].GetComponentInChildren<Text>().fontSize = 18;
             }
             RefreshUpgradeBtns();
         }
@@ -2312,36 +2407,19 @@ namespace MedievalRTS.Testing
             for (int i = 0; i < _upgBtns.Length; i++)
             {
                 if (_upgBtns[i] == null) continue;
+                bool available = d[i].action != null && _valor >= d[i].cost;
+                _upgBtns[i].interactable = available;
                 _upgBtns[i].GetComponent<Image>().color =
-                    _valor >= d[i].cost ? new Color(0.18f,0.38f,0.55f) : new Color(0.18f,0.18f,0.28f);
+                    available ? MobileHudTheme.Gold : MobileHudTheme.SecondaryButton;
             }
-            if (_valorHudText != null) _valorHudText.text = $"무공: {_valor}";
+            if (_valorHudText != null) _valorHudText.text = $"보유 무공 {_valor}";
+            RefreshStatPanel();
         }
 
         // ── 자원 현황 패널 (배틀 중 우측 하단) ───────────────────
-        private void BuildStatPanel()
-        {
-            var panel = NewAnchoredPanel(_battleHud, "StatPanel",
-                new Vector2(1,0), new Vector2(1,0),
-                new Vector2(-185, 178), new Vector2(0, 310),
-                new Color(0.04f, 0.06f, 0.14f, 0.85f));
-
-            Lbl(panel, "Title", new Vector2(0.5f,1), new Vector2(0,-10),
-                new Vector2(175,26), "전투 획득", 15, Color.white);
-
-            _statGoldText  = Lbl(panel, "Gold",  new Vector2(0.5f,1), new Vector2(0,-42),
-                new Vector2(175,28), "골드   +0G",        16, new Color(1f,0.95f,0.4f));
-            _statValorText = Lbl(panel, "Valor", new Vector2(0.5f,1), new Vector2(0,-74),
-                new Vector2(175,28), "무공   +0",         16, new Color(0.6f,0.9f,1f));
-            _statBldgText  = Lbl(panel, "Bldg",  new Vector2(0.5f,1), new Vector2(0,-106),
-                new Vector2(175,28), "파괴   0개",        16, new Color(1f,0.6f,0.4f));
-        }
-
         private void RefreshStatPanel()
         {
-            if (_statGoldText  != null) _statGoldText.text  = $"골드   +{_earnedGold}G";
-            if (_statValorText != null) _statValorText.text = $"무공   +{_earnedValor}";
-            if (_statBldgText  != null) _statBldgText.text  = $"파괴   {_destroyedBuildings}개";
+            _mobileBattleHud?.RefreshTotals(_valor, _destroyedBuildings);
         }
 
         // ── 자원 획득 팝업 (플로팅 텍스트) ───────────────────────
@@ -2381,33 +2459,37 @@ namespace MedievalRTS.Testing
         {
             _resultPanel = new GameObject("ResultPanel");
             _resultPanel.transform.SetParent(_canvas.transform, false);
-            _resultPanel.AddComponent<Image>().color = new Color(0,0,0,0.9f);
+            var resultImage = _resultPanel.AddComponent<Image>();
+            resultImage.sprite = MobileUiFactory.LoadChrome("panel_dark");
+            resultImage.type = Image.Type.Sliced;
             var rt = _resultPanel.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f,0.5f);
-            rt.sizeDelta = new Vector2(480,250); rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(900,635); rt.anchoredPosition = Vector2.zero;
 
             _resultText = Lbl(_resultPanel, "Msg", new Vector2(0.5f,0.5f),
-                new Vector2(0,60), new Vector2(460,90), "", 44, Color.white);
+                new Vector2(0,240), new Vector2(800,100), "", 36, Color.white);
             if (_resultText != null) _resultText.alignment = TextAnchor.MiddleCenter;
 
             _resultStatsText = Lbl(_resultPanel, "Stats", new Vector2(0.5f,0.5f),
-                new Vector2(0,-10), new Vector2(380,80), "", 18, new Color(0.9f,0.9f,0.7f));
+                new Vector2(0,0), new Vector2(780,390), "", 19, new Color(0.9f,0.9f,0.8f));
             if (_resultStatsText != null) _resultStatsText.alignment = TextAnchor.MiddleCenter;
 
-            Btn(_resultPanel, "Retry", new Vector2(0.5f,0.5f), new Vector2(-80,-80),
-                new Vector2(140,52), "다시 시작", new Color(0.1f,0.5f,0.1f), ()=>{
+            var retry = Btn(_resultPanel, "Retry", new Vector2(0.5f,0.5f), new Vector2(-180,-240),
+                new Vector2(300,80), "다시 시작", MobileHudTheme.PrimaryButton, ()=>{
                     Time.timeScale = 1f;
                     UnityEngine.SceneManagement.SceneManager.LoadScene(
                         UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
                 });
-            Btn(_resultPanel, "Quit", new Vector2(0.5f,0.5f), new Vector2(80,-80),
-                new Vector2(140,52), "종료", new Color(0.5f,0.1f,0.1f), Application.Quit);
+            retry.GetComponentInChildren<Text>().fontSize = 20;
+            var quit = Btn(_resultPanel, "Quit", new Vector2(0.5f,0.5f), new Vector2(180,-240),
+                new Vector2(300,80), "종료", MobileHudTheme.SecondaryButton, Application.Quit);
+            quit.GetComponentInChildren<Text>().fontSize = 20;
         }
 
         // ═══════════════════════════════════════════════════════
         //  UI 헬퍼
         // ═══════════════════════════════════════════════════════
-        private void SetInfo(string msg) { if (_infoText != null) _infoText.text = msg; }
+        private void SetInfo(string msg) { _mobileBattleHud?.SetInfo(msg); }
 
         private static void Paint(GameObject go, Color c)
         {
@@ -2462,12 +2544,38 @@ namespace MedievalRTS.Testing
             rt.anchorMin = rt.anchorMax = rt.pivot = anchor;
             rt.anchoredPosition = pos; rt.sizeDelta = size;
 
+            // Keep the live affordability/selection color as an outer rim; reuse
+            // the same painted metal as the mobile command bar for the button face.
+            var chromeKey = name == "Quit" ? "button_red"
+                : name == "StartBtn" || name == "SetupBtn" ? "button_gold" : "panel_dark";
+            var chrome = MobileUiFactory.LoadChrome(chromeKey);
+            if (chrome != null)
+            {
+                var face = new GameObject("PaintedFace");
+                face.transform.SetParent(go.transform, false);
+                var faceImage = face.AddComponent<Image>();
+                faceImage.sprite = chrome;
+                faceImage.type = Image.Type.Sliced;
+                faceImage.raycastTarget = false;
+                var faceRect = faceImage.rectTransform;
+                faceRect.anchorMin = Vector2.zero; faceRect.anchorMax = Vector2.one;
+                faceRect.offsetMin = new Vector2(3, 3); faceRect.offsetMax = new Vector2(-3, -3);
+                btn.targetGraphic = faceImage;
+                var states = btn.colors;
+                states.normalColor = Color.white;
+                states.highlightedColor = new Color(1f, .96f, .82f);
+                states.pressedColor = new Color(.72f, .75f, .8f);
+                states.disabledColor = new Color(.55f, .55f, .55f, .75f);
+                btn.colors = states;
+            }
+
             var tgo = new GameObject("L"); tgo.transform.SetParent(go.transform, false);
             var t = tgo.AddComponent<Text>();
             t.font = _font; t.text = label; t.fontSize = 14;
             t.color = Color.white; t.alignment = TextAnchor.MiddleCenter; t.raycastTarget = false;
             var trt = t.rectTransform;
-            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.sizeDelta = Vector2.zero;
+            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(12, 5); trt.offsetMax = new Vector2(-12, -5);
             return btn;
         }
 

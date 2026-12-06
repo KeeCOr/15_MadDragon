@@ -15,7 +15,7 @@ namespace MedievalRTS.UI
 
         public const int TopBarFont = 18;
         public const int BodyFont = 15;
-        public const int ButtonFont = 15;
+        public const int ButtonFont = 18;
         public const float BottomSheetHeight = 320f;
         public static readonly Vector2 LargeButtonSize = new(176f, 64f);
         public static readonly Vector2 QuickButtonSize = new(132f, 58f);

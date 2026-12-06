@@ -1,0 +1,160 @@
+{
+  "project": "15_MD",
+  "specDocs": [],
+  "bgmIdentity20261104": {
+    "manifest": "docs/audio/BGM_IDENTITY_20261104.json",
+    "date": "2026-11-04",
+    "assets": [
+      {
+        "path": "Assets/Resources/Music/identity-theme.ogg",
+        "bytes": 915946,
+        "sha256": "a15e551b09ca3e06d4bf84509732a0a7ac2ebda77eaa631b15e7fb46dd778013",
+        "title": "붉은 날개"
+      }
+    ],
+    "actualPlayback": "new persistent owner",
+    "executableUpdated": true
+  },
+  "combatFeedbackDelivery20261107": {
+    "manifest": "docs/audio/COMBAT-DELIVERY-20261107.json",
+    "final": "D:\\CodexOutputs\\MadDragon\\MadDragon.exe",
+    "files": 142,
+    "bytes": 91642431,
+    "treeSha256": "1548dddf0d8c1b78906beede6ede885e0c0eda71c172173b32c7847795f31233",
+    "freshPlayPassed": 5,
+    "existingEditPassed": 60,
+    "actualExeCombatVerified": false
+  },
+  "graphicTone20261121": {
+    "date": "2026-11-21",
+    "scope": "기존 중세 RTS 모바일 명령 UI의 손그림 금속 표면을 테스트/준비 화면 버튼에도 재사용한다. 자원 지불·편성·공격 행동 규칙은 이번 그래픽 보정 범위 밖이다.",
+    "changes": [
+      "TestBootstrap.CreateButton: MobileUiFactory.LoadChrome의 기존 button_gold(시작/설정),button_red(종료),panel_dark(그 외)를 PaintedFace 자식 이미지로 재사용한다. Image.Type.Sliced로 금속 모서리를 보존한다.",
+      "기존 부모 Image의 구매 가능/선택 색은3px 바깥 테두리로 남기고 버튼의 targetGraphic은 그림 표면으로 지정한다. 기존 enabled/disabled 및 액션 리스너와 클릭 영역은 유지한다.",
+      "PaintedFace는 raycastTarget=false, live 텍스트의 내부 여백은 좌우12/상하5로 둔다. normal/hover/pressed/disabled 색 상태를 지정하며 수치와 행동 라벨은 읽을 수 있는 live 텍스트다."
+    ],
+    "sourceInspection": [
+      {
+        "path": "Assets/_Game/Scripts/Testing/TestBootstrap.cs",
+        "sha256": "ba3320f998f7ea62168f6d8259c89997e88fa9c51e9eadb2e013c4ca86141719"
+      },
+      {
+        "path": "Assets/_Game/Scripts/UI/MobileUiFactory.cs",
+        "sha256": "051cdcce0ed34033fbec95d499d55903ed0fc0e7d594b4cbca5c7ed38b60b47e"
+      }
+    ],
+    "generatedAssets": [],
+    "reusedAssets": [
+      {
+        "path": "Assets/Resources/MadDragonArt/Ui/button_gold.png",
+        "sha256": "f87bd4852465a364f4f9ad7bd3448b233cd5e7768fd5cb9f9c8a2681c083444a",
+        "bytes": 87997,
+        "provenance": "Existing project artwork reused; no new generation in this task"
+      },
+      {
+        "path": "Assets/Resources/MadDragonArt/Ui/button_red.png",
+        "sha256": "cbfc2a3f5c2ee701ec6a1af77d1817a4504c7d2d8adfb5bd3b69ee802aaaf90a",
+        "bytes": 81579,
+        "provenance": "Existing project artwork reused; no new generation in this task"
+      },
+      {
+        "path": "Assets/Resources/MadDragonArt/Ui/panel_dark.png",
+        "sha256": "2d2c86c60dab9d115bb6afe95f9a49e1943dc8819fed82e90430b79292dc110b",
+        "bytes": 101549,
+        "provenance": "Existing project artwork reused; no new generation in this task"
+      }
+    ],
+    "tests": "EditMode62/62 통과(XML 직접 확인).",
+    "passLineCount": null,
+    "nativeScope": "주 실행자 직접 네이티브 확인:1280×720 메뉴→전투. 모든 화면3크기/전체 레이드 완주 검증으로 확대하지 않는다.",
+    "delivery": {
+      "number": 15,
+      "projectId": "MadDragon",
+      "version": "0.6.2",
+      "preview": true,
+      "sha256": "f5f73d8616a2500e0fb0223d83774e2d7f6a74c1bbdad772f4fefc9bf5812036",
+      "artifact": "D:\\CodexOutputs\\MadDragon\\MadDragon.exe",
+      "deliveredAt": "2026-11-20T15:40:27.301Z",
+      "payloadManifest": "D:\\CodexOutputs\\MadDragon\\build-manifest.json",
+      "payloadSha256": "ef33fcaabb8b52810f84a83d226792d068950122f714ea83b23f7befa9a5e31e",
+      "verifiedRuntimeFiles": 137,
+      "stagedLauncherRemoved": true,
+      "retainedStage": "Unity data and required dependencies retained; final application is under D:/CodexOutputs"
+    },
+    "evidence": [
+      "C:\\Users\\bada\\Documents\\Codex\\2026-10-20\\new-chat\\graphic-tone-15-edit.xml",
+      "C:\\Users\\bada\\Documents\\Codex\\2026-10-20\\new-chat\\graphic-tone-15-native.log",
+      "C:\\Users\\bada\\Documents\\Codex\\2026-10-20\\new-chat\\graphic-tone-root-deliveries.json"
+    ],
+    "requestSourceFile": "C:\\Users\\bada\\Documents\\Codex\\2026-10-20\\new-chat\\graphic-tone-generation-requests.json",
+    "requestSourceSha256": "1c0aebd5f3ab5d36785c3325b4f96506cdd492ca4a786f6693ecacb67df06fa8",
+    "aggregateManifest": "C:\\Users\\bada\\Documents\\Codex\\2026-10-20\\new-chat\\graphic-tone-asset-manifest.json",
+    "limitations": "Source/docs/provenance update; native observation attributed to root runner. No claim of full native3size/all-stage certification."
+  },
+  "updated_at": "2026-11-21",
+  "uiQuality20261121": {
+    "newImages": false,
+    "references": [
+      {
+        "game": "Clash of Clans",
+        "source": "https://supercell.com/en/games/clashofclans/blog/news/weve-revamped-the-clash-of-clans-user-interface/",
+        "screensViewed": [
+          "https://clashofclans.inbox.supercell.com/lqe2co20rkhw/5EncozsZEJCDdBBKDM6LPK/9a18e38a3f0485ce8ca205e6caa5ccd1/Battle_Button_COC.png",
+          "https://clashofclans.inbox.supercell.com/lqe2co20rkhw/6GWcT4dKRMP0mmEb28z1cP/777203bf9a1d3329d348ef0c9b06f0fc/Edit_Army_Button_CoC.png"
+        ],
+        "adopt": [
+          "Visible battlefield",
+          "One dominant battle CTA",
+          "Related actions grouped by task"
+        ],
+        "exclude": [
+          "Ranked/social/shop features",
+          "Commercial art, logos, icons or lettering copies"
+        ]
+      },
+      {
+        "game": "Kingdom Rush Vengeance",
+        "source": "https://store.steampowered.com/app/1367550/Kingdom_Rush_Vengeance__Tower_Defense/",
+        "screensViewed": [
+          "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1367550/ss_82818e629523ece95f36d6c2c5a5320205d7e2ab.1920x1080.jpg?t=1794922443"
+        ],
+        "adopt": [
+          "Battlefield visibility only"
+        ],
+        "exclude": [
+          "Viewed screenshot is UI-free marketing art; no HUD observation claimed"
+        ]
+      }
+    ],
+    "reused": [
+      "Ui/panel_dark",
+      "Ui/button_blue",
+      "Ui/button_gold",
+      "Ui/button_red",
+      "Units/*",
+      "Icons/*"
+    ],
+    "evidence": "C:\\Users\\bada\\Documents\\Codex\\2026-10-20\\new-chat\\ui-quality-15-results.json"
+  },
+  "personaResult20261202": {
+    "date": "2026-12-02",
+    "version": "0.6.4",
+    "newArtAudioAssets": [],
+    "reused": [
+      "Ui/panel_dark",
+      "Ui/button_gold",
+      "existing live text/disabled button state"
+    ],
+    "scope": "Actual reward/future forecast separation, no-effect upgrade purchase blocked; no new assets/save/balance values.",
+    "runtimeFiles": 137,
+    "totalFinalFiles": 142,
+    "payloadSha256": "c1a2ebfe32bc21a688724edb3563f519c7edb057ccba7b3b98e8d68de1274078",
+    "runtimeDllSha256": "3e1d49e13f7861814de7cf4eb0afbb4b1e8271546e83b93aedeb8c547e34cae8",
+    "evidence": "D:\\CodexBuilds\\tasks\\persona-improvements-20261202\\15\\final-integrity.json",
+    "limitations": [
+      "Natural full battle win/defeat, GPU appearance and human readability/fun/learning impact.",
+      "Actual resource loss settlement ledger is absent; no zero-loss fact invented.",
+      "Whole PlayMode suite still has existing collector-order dependency; split passes are not presented as whole-suite green."
+    ]
+  }
+}

@@ -45,10 +45,10 @@ namespace MedievalRTS.Economy
             return new RaidResultSummary(
                 FormatOutcome(forecast.Outcome),
                 $"Headquarters protection: {Math.Round(forecast.ProtectionRate * 100f)}%",
-                $"Stored resources lost: {FormatWallet(forecast.StoredLoss)}",
-                $"Wallet resources lost: {FormatWallet(forecast.OwnedLoss)}",
-                $"Total raid loss: {total}",
-                FormatHint(forecast.Outcome, storedTotal, ownedTotal),
+                $"Estimated stored loss: {FormatWallet(forecast.StoredLoss)}",
+                $"Estimated wallet loss: {FormatWallet(forecast.OwnedLoss)}",
+                $"Estimated total loss: {total}",
+                FormatHint(forecast.Outcome),
                 forecast.Outcome == RaidOutcome.DefenseSuccess);
         }
 
@@ -56,25 +56,23 @@ namespace MedievalRTS.Economy
         {
             return outcome switch
             {
-                RaidOutcome.DefenseSuccess => "Defense success",
-                RaidOutcome.NarrowFailure => "Narrow breach",
-                RaidOutcome.ClearFailure => "Raid broke through",
-                RaidOutcome.HeadquartersDestroyed => "Headquarters destroyed",
-                _ => "Raid result"
+                RaidOutcome.DefenseSuccess => "Assumption: defense holds",
+                RaidOutcome.NarrowFailure => "Assumption: narrow breach",
+                RaidOutcome.ClearFailure => "Assumption: clear defeat",
+                RaidOutcome.HeadquartersDestroyed => "Assumption: headquarters destroyed",
+                _ => "Assumption: unspecified raid outcome"
             };
         }
 
-        private static string FormatHint(RaidOutcome outcome, int storedLoss, int ownedLoss)
+        private static string FormatHint(RaidOutcome outcome)
         {
             return outcome switch
             {
-                RaidOutcome.DefenseSuccess => "Defense held. No resources lost.",
-                RaidOutcome.NarrowFailure => storedLoss > ownedLoss
-                    ? "Storage took the bigger hit. Upgrade Headquarters protection before the next raid."
-                    : "Wallet loss stayed low, but the breach should be answered with more front-line defense.",
-                RaidOutcome.ClearFailure => "Raiders reached the economy. Add defensive buildings or reduce exposed resources.",
-                RaidOutcome.HeadquartersDestroyed => "Core defense collapsed. Rebuild Headquarters protection before chasing more loot.",
-                _ => "Review the raid result before starting the next battle."
+                RaidOutcome.DefenseSuccess => "If defense holds, estimated loss is zero.",
+                RaidOutcome.NarrowFailure => "Compare estimated stored and wallet loss before the next raid.",
+                RaidOutcome.ClearFailure => "Compare estimated stored and wallet loss before the next raid.",
+                RaidOutcome.HeadquartersDestroyed => "Compare estimated stored and wallet loss before the next raid.",
+                _ => "Review the forecast assumptions before starting the next battle."
             };
         }
 

@@ -3,6 +3,7 @@ using System;
 using UnityEngine;
 using MedievalRTS.Core;
 using MedievalRTS.Data;
+using MedievalRTS.Feedback;
 
 namespace MedievalRTS.Buildings
 {
@@ -36,12 +37,15 @@ namespace MedievalRTS.Buildings
         public void TakeDamage(int amount)
         {
             if (!IsAlive) return;
+            int before = CurrentHp;
             CurrentHp = Mathf.Max(0, CurrentHp - amount);
+            if (CurrentHp < before) BattleFeedback.Emit(BattleCue.Hit, transform.position);
             if (CurrentHp == 0) DestroyBuilding();
         }
 
         private void DestroyBuilding()
         {
+            BattleFeedback.Emit(BattleCue.Death, transform.position);
             OnDestroyed?.Invoke(this);
             EventBus.Publish(new BuildingDestroyedEvent(this));
             Destroy(gameObject, 0.3f);

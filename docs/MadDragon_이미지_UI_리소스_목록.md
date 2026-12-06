@@ -53,3 +53,12 @@
 - 유닛: 기사, 궁수, 마법사, 기병, 공성 기술자, 힐러, 파란 드래곤의 모바일 카드용 캐릭터 아트.
 - 아이콘: 자원, 전투/건설/배치/강화/정보, 마법, 방어, 설정 아이콘.
 - UI 키트: 석재/금속 프레임, 파랑/빨강 버튼, 카드/슬롯/탭/미니맵 프레임.
+
+
+## 2026-11-07 · 전체 게임 실제 화면 UI 재점검
+
+MobileUiFactory의 기존 평면색 버튼을 프로젝트가 보유한 MadDragonArt/Ui 원화로 연결했다. Play/기본 진행은 파랑, Collect 등 보상은 금색, Danger는 빨강, Prep/Base/뒤로 등 보조 탐색은 어두운 패널이다. 9-slice와 텍스트 내부 여백을 적용하고 disabled/hover/pressed 상태를 유지한다. 패널 전체를 같은 장식으로 감싸지 않으며 게임플레이·값·세이브·3D 모델/애니메이션은 변경하지 않았다.
+
+Clash of Clans 공식 App Store 실제 전투 화면: https://apps.apple.com/us/app/clash-of-clans/id529479190 . 채택: 행동/자원/전장 간 위계와 읽기 쉬운 버튼. 회피: 건물·캐릭터·로고 복제. 차별: MadDragon 기존 중세 금속/석재 원화와 RTS 화면 구성 유지.
+
+Unity2022.3.62f3 기존 CLI 빌드 성공. 검증 전용 복사본에서 실제 Hub→Prep→Hub→Base→Back 콜백을 실행하고 960×540,1280×720,1600×900 9장 렌더 및 텍스트 preferred size를 확인했다. Collect/Play로 자원·진행을 변경하지 않았다. 증거: work/ui-svg-recheck/root/15-rendered/ 및 15-rendered-reviewed.log. 원본 UI 파일과 검증 복사본 SHA256 일치. 최종 배포 EXE 교체 없음. 별도 모델/애니메이션 작업 결과와 혼합하지 않는다.

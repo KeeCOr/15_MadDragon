@@ -8,7 +8,7 @@ namespace MedievalRTS.Progression
     public static class SaveSystem
     {
         private static string DefaultPath =>
-            Path.Combine(Application.persistentDataPath, "save.json");
+            MedievalRTS.UI.NpcAdvisor.ProfilePath(Path.Combine(Application.persistentDataPath, "save.json"));
 
         public static void Save(SaveData data, string path = null)
         {

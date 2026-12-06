@@ -1,0 +1,6 @@
+{
+  "projectId": "MadDragon",
+  "version": "0.6.4",
+  "runtimeDll": "MedievalRTS.Runtime.dll",
+  "preview": true
+}

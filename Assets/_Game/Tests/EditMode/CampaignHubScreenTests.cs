@@ -46,4 +46,21 @@ public class CampaignHubScreenTests
         Assert.IsTrue(prepOpened);
         Assert.IsFalse(battleStarted);
     }
+
+    [Test]
+    public void AttackPrep_BindsScoutAssignmentAndAvailability()
+    {
+        int toggles = 0;
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var screen = new AttackPrepScreen(_canvas, font, () => { }, () => { }, () => { }, () => { }, () => toggles++);
+        var scout = screen.Root.transform.Find("ScoutRaid").GetComponent<Button>();
+        screen.RefreshScout(false, false);
+        Assert.IsFalse(scout.interactable);
+        screen.RefreshScout(false, true);
+        Assert.IsTrue(scout.interactable);
+        scout.onClick.Invoke();
+        Assert.AreEqual(1, toggles);
+        screen.RefreshScout(true, true);
+        Assert.AreEqual("정찰병 복귀", scout.GetComponentInChildren<Text>().text);
+    }
 }

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using MedievalRTS.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -31,6 +31,9 @@ public class MobileBattleHudTests
         AssertCommandButton(hud, "Attack");
         AssertCommandButton(hud, "Hold");
         AssertCommandButton(hud, "Spells");
+        AssertCommandButton(hud, "Army");
+        AssertCommandButton(hud, "Tactics");
+        AssertCommandButton(hud, "Upgrades");
     }
 
     [Test]
@@ -63,9 +66,17 @@ public class MobileBattleHudTests
 
         hud.Refresh(87, 1234, 560, 12);
 
-        Assert.AreEqual("TIME  87s", FindTopText(hud, "Time").text);
-        Assert.AreEqual("OBJECTIVE  BASE HP  1,234", FindTopText(hud, "Objective").text);
-        Assert.AreEqual("REWARD  +560G  +12 HONOR", FindTopText(hud, "Reward").text);
+        Assert.AreEqual("남은 시간  01:27", FindTopText(hud, "Time").text);
+        Assert.AreEqual("목표 성 체력  1,234", FindTopText(hud, "Objective").text);
+        Assert.AreEqual("획득  +560G  +12 무공", FindTopText(hud, "Reward").text);
+    }
+
+    [Test]
+    public void DefenseStatus_NamesTheFriendlyCastle()
+    {
+        var hud = new MobileBattleHud(_canvas, _font);
+        hud.Refresh(90, 800, 0, 0, true);
+        Assert.AreEqual("아군 성 체력  800", FindTopText(hud, "Objective").text);
     }
 
     [Test]
@@ -85,9 +96,9 @@ public class MobileBattleHudTests
     {
         var status = BattlePriorityModel.BuildHudStatus(-3, -10, -20, -1);
 
-        Assert.AreEqual("TIME  0s", status.TimeText);
-        Assert.AreEqual("OBJECTIVE  BASE HP  0", status.ObjectiveText);
-        Assert.AreEqual("REWARD  +0G  +0 HONOR", status.RewardText);
+        Assert.AreEqual("남은 시간  00:00", status.TimeText);
+        Assert.AreEqual("목표 성 체력  0", status.ObjectiveText);
+        Assert.AreEqual("획득  +0G  +0 무공", status.RewardText);
         Assert.AreEqual(BattleTimeTone.Critical, status.TimeTone);
     }
 

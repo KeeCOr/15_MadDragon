@@ -2,6 +2,7 @@
 using UnityEngine;
 using MedievalRTS.Units;
 using MedievalRTS.Buildings;
+using MedievalRTS.Feedback;
 
 namespace MedievalRTS.Testing
 {
@@ -79,6 +80,7 @@ namespace MedievalRTS.Testing
         {
             AwaitingOrders = true;
             CommandLocked  = false;
+            OrderFeedback.ClearFor(_unit);
             if (_ring != null) { _ring.SetActive(true); _ringMat.color = ColorAwaiting; }
         }
 
@@ -113,6 +115,8 @@ namespace MedievalRTS.Testing
             _cmdTarget = target;
             _cmdPos    = null;
             IsSelected = false;
+            OrderFeedback.ClearFor(_unit);
+            if (_unit != null && _unit.IsPlayerUnit && _unit.CurrentHp > 0) MedievalRTS.UI.NpcAdvisor.Record("order");
         }
 
         public void CommandMove(Vector3 worldPos)
@@ -123,12 +127,15 @@ namespace MedievalRTS.Testing
             _cmdPos    = worldPos;
             _cmdTarget = null;
             IsSelected = false;
+            OrderFeedback.Accepted(_unit, worldPos);
+            if (_unit != null && _unit.IsPlayerUnit && _unit.CurrentHp > 0) MedievalRTS.UI.NpcAdvisor.Record("order");
         }
 
         public void ResumeAuto()
         {
             _cmdTarget     = null;
             _cmdPos        = null;
+            OrderFeedback.ClearFor(_unit);
             // CommandLocked / AwaitingOrders 는 건드리지 않음 (플레이어가 해제 불가)
         }
 
@@ -143,6 +150,7 @@ namespace MedievalRTS.Testing
             {
                 float d = Vector3.Distance(transform.position, _cmdPos.Value);
                 if (d > 0.8f) { MoveToward(_cmdPos.Value); return; }
+                OrderFeedback.Arrived(_unit, _cmdPos.Value);
                 _cmdPos = null; // 도착 → 자동 교전
             }
 
@@ -236,10 +244,17 @@ namespace MedievalRTS.Testing
 
         private void Attack(Transform target)
         {
+            _unit.PlayAttackAnimation();
             int dmg = Mathf.RoundToInt(_unit.EffectiveDamage * DamageMultiplier);
             var b = target.GetComponent<Building>();
-            if (b != null) { b.TakeDamage(Mathf.RoundToInt(dmg * _bldgDmgMult)); return; }
-            target.GetComponent<Unit>()?.TakeDamage(dmg);
+            if (b != null) {
+                int dealt = Mathf.RoundToInt(dmg * _bldgDmgMult);
+                if (dealt > 0 && b.IsAlive) BattleFeedback.Emit(BattleCue.Attack, target.position, transform.position);
+                b.TakeDamage(dealt); return;
+            }
+            var targetUnit = target.GetComponent<Unit>();
+            if (dmg > 0 && targetUnit != null && targetUnit.IsAlive) BattleFeedback.Emit(BattleCue.Attack, target.position, transform.position);
+            targetUnit?.TakeDamage(dmg);
         }
 
         private static bool IsAlive(Transform t)

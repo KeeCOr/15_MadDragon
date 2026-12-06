@@ -19,7 +19,8 @@ namespace MedievalRTS.Economy
             int destroyedBuildings,
             int earnedGold,
             int earnedValor,
-            RaidResultSummary raidSummary)
+            RaidResultSummary raidSummary,
+            RaidResultResourceLedger resourceLedger = null)
         {
             string outcome = victory ? "Victory" : "Defeat";
             string safeReason = string.IsNullOrWhiteSpace(reason) ? "Battle ended" : reason.Trim();
@@ -28,6 +29,8 @@ namespace MedievalRTS.Economy
                 $"Destroyed buildings: {Math.Max(0, destroyedBuildings)}\n" +
                 $"Earned gold: +{Math.Max(0, earnedGold)}G\n" +
                 $"Earned valor: +{Math.Max(0, earnedValor)}\n" +
+                $"{resourceLedger?.DisplayText ?? "Actual battle resource record: unavailable."}\n" +
+                "Battle losses: not recorded\n" +
                 BuildRaidSummaryBlock(raidSummary);
 
             return new RaidResultPanelText(title, body);
@@ -36,10 +39,10 @@ namespace MedievalRTS.Economy
         private static string BuildRaidSummaryBlock(RaidResultSummary raidSummary)
         {
             if (raidSummary == null)
-                return "Raid losses: no defense forecast available.";
+                return "Next raid forecast: no defense forecast available.";
 
             return
-                $"\n{raidSummary.OutcomeLabel}\n" +
+                $"\nNext raid forecast\n{raidSummary.OutcomeLabel}\n" +
                 $"{raidSummary.ProtectionLabel}\n" +
                 $"{raidSummary.StoredLossText}\n" +
                 $"{raidSummary.OwnedLossText}\n" +

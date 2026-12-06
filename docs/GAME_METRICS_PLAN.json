@@ -1,0 +1,460 @@
+{
+  "schema_version": "1.0.0",
+  "game_id": "game-15",
+  "number": 15,
+  "name": "MadDragon",
+  "source_root": "C:/work/project-resume/games/15_MD",
+  "gdd_files": [
+    "C:/work/project-resume/games/15_MD/docs/MadDragon_기획서.md",
+    "C:/work/project-resume/games/15_MD/docs/MadDragon_기획서.html"
+  ],
+  "status": {
+    "spec": "applied_to_gdd",
+    "runtime_added_this_task": true,
+    "pivot_execution": "generated_runtime_qa"
+  },
+  "core_loop": "기지/웨이브 상태 → 공격·방어 준비 → 레이드 결과/손익 → 자원·기지 조정",
+  "run_unit": "실제 준비 완료 후 EnterBattle부터 EndGame의 관찰된 승/패까지 한 전투. 기지 자원 수령은 세션 거래이며 전투 시도에 억지로 연결하지 않음.",
+  "existing_measurement": [
+    "Core EventBus and campaign SaveSystem exist. Active demo is Testing/TestBootstrap EnterBattle/EndGame. Raid forecast always uses ClearFailure; no production caller of RaidLossCalculator.ApplyLoss found. Result forecast is not settlement."
+  ],
+  "events": [
+    {
+      "name": "session_started",
+      "status": "implemented",
+      "trigger": "Create",
+      "hook": {
+        "file": "C:/work/project-resume/games/15_MD/Assets/_Game/Scripts/Metrics/GameMetrics.cs",
+        "symbol": "Create"
+      },
+      "fields": {},
+      "dedupe": "unique event_id; authoritative accepted transition only; run terminal idempotent"
+    },
+    {
+      "name": "session_ended",
+      "status": "implemented",
+      "trigger": "Dispose",
+      "hook": {
+        "file": "C:/work/project-resume/games/15_MD/Assets/_Game/Scripts/Metrics/GameMetrics.cs",
+        "symbol": "Dispose"
+      },
+      "fields": {
+        "dropped_events": "number",
+        "write_failures": "number"
+      },
+      "dedupe": "unique event_id; authoritative accepted transition only; run terminal idempotent"
+    },
+    {
+      "name": "run_started",
+      "status": "implemented",
+      "trigger": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade",
+      "hook": {
+        "file": "C:/work/project-resume/games/15_MD/Assets/_Game/Scripts/Testing/TestBootstrap.cs",
+        "symbol": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade"
+      },
+      "fields": {
+        "mode_id": "string",
+        "difficulty_id": "string",
+        "stage_id": "string",
+        "previous_run_id": "string",
+        "scout_assigned": "boolean",
+        "unit_count": "number"
+      },
+      "dedupe": "unique event_id; authoritative accepted transition only; run terminal idempotent"
+    },
+    {
+      "name": "run_ended",
+      "status": "implemented",
+      "trigger": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade",
+      "hook": {
+        "file": "C:/work/project-resume/games/15_MD/Assets/_Game/Scripts/Testing/TestBootstrap.cs",
+        "symbol": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade"
+      },
+      "fields": {
+        "mode_id": "string",
+        "difficulty_id": "string",
+        "stage_id": "string",
+        "previous_run_id": "string",
+        "outcome": "string",
+        "elapsed_ms": "number",
+        "earned_gold": "number",
+        "earned_valor": "number",
+        "destroyed_buildings": "number",
+        "end_reason": "string"
+      },
+      "dedupe": "unique event_id; authoritative accepted transition only; run terminal idempotent"
+    },
+    {
+      "name": "resource_collected",
+      "status": "implemented",
+      "trigger": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade",
+      "hook": {
+        "file": "C:/work/project-resume/games/15_MD/Assets/_Game/Scripts/Testing/TestBootstrap.cs",
+        "symbol": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade"
+      },
+      "fields": {
+        "transaction_id": "string",
+        "resource_id": "string",
+        "amount": "number",
+        "before": "number",
+        "after": "number",
+        "mode_id": "string"
+      },
+      "dedupe": "unique event_id; authoritative accepted transition only; run terminal idempotent"
+    },
+    {
+      "name": "upgrade_committed",
+      "status": "implemented",
+      "trigger": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade",
+      "hook": {
+        "file": "C:/work/project-resume/games/15_MD/Assets/_Game/Scripts/Testing/TestBootstrap.cs",
+        "symbol": "Start/EnterBattle/EndGame/CollectStoredResources/TryUpgrade"
+      },
+      "fields": {
+        "upgrade_id": "string",
+        "valor_cost": "number",
+        "before": "number",
+        "after": "number",
+        "mode_id": "string"
+      },
+      "dedupe": "unique event_id; authoritative accepted transition only; run terminal idempotent"
+    }
+  ],
+  "runtime_event_schemas": {
+    "session_started": {},
+    "session_ended": {
+      "dropped_events": "number",
+      "write_failures": "number"
+    },
+    "run_started": {
+      "mode_id": "string",
+      "difficulty_id": "string",
+      "stage_id": "string",
+      "previous_run_id": "string",
+      "scout_assigned": "boolean",
+      "unit_count": "number"
+    },
+    "run_ended": {
+      "mode_id": "string",
+      "difficulty_id": "string",
+      "stage_id": "string",
+      "previous_run_id": "string",
+      "outcome": "string",
+      "elapsed_ms": "number",
+      "earned_gold": "number",
+      "earned_valor": "number",
+      "destroyed_buildings": "number",
+      "end_reason": "string"
+    },
+    "resource_collected": {
+      "transaction_id": "string",
+      "resource_id": "string",
+      "amount": "number",
+      "before": "number",
+      "after": "number",
+      "mode_id": "string"
+    },
+    "upgrade_committed": {
+      "upgrade_id": "string",
+      "valor_cost": "number",
+      "before": "number",
+      "after": "number",
+      "mode_id": "string"
+    }
+  },
+  "metrics": [
+    {
+      "id": "battle_win_rate",
+      "question": "공격/방어 전투 승리 비율",
+      "source_events": [
+        "run_ended"
+      ],
+      "analysis_unit": "entity ID declared in calculation; no joined raw-row counts",
+      "filter": "default human/playtest; QA automation explicitly selected separately",
+      "numerator": "승리 run_id 수",
+      "denominator": "관찰된 승리/패배 run_id 수",
+      "unit": "ratio_0_1",
+      "window": "explicit UTC [start,end) run-start cohort; same-session monotonic wall time includes pause/background",
+      "empty": "ratio/mean/duration denominator 0 -> null; empty COUNT -> 0",
+      "limitations": [
+        "unresolved is not loss",
+        "association is not causal impact",
+        "QA is not human performance"
+      ],
+      "calculation": {
+        "kind": "ratio",
+        "numerator": {
+          "event": "run_ended",
+          "where": {
+            "params.outcome": "win"
+          },
+          "distinct_by": [
+            "run_id"
+          ]
+        },
+        "denominator": {
+          "event": "run_ended",
+          "where": {
+            "params.outcome": [
+              "win",
+              "loss"
+            ]
+          },
+          "distinct_by": [
+            "run_id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "earned_gold_per_battle",
+      "question": "종료 시 실제 전투 보상 금 평균",
+      "source_events": [
+        "run_ended"
+      ],
+      "analysis_unit": "entity ID declared in calculation; no joined raw-row counts",
+      "filter": "default human/playtest; QA automation explicitly selected separately",
+      "numerator": "earned_gold 카운터 합",
+      "denominator": "해결 전투 수",
+      "unit": "gold/run",
+      "window": "explicit UTC [start,end) run-start cohort; same-session monotonic wall time includes pause/background",
+      "empty": "ratio/mean/duration denominator 0 -> null; empty COUNT -> 0",
+      "limitations": [
+        "unresolved is not loss",
+        "association is not causal impact",
+        "QA is not human performance"
+      ],
+      "calculation": {
+        "kind": "mean",
+        "event": "run_ended",
+        "field": "params.earned_gold"
+      }
+    },
+    {
+      "id": "collected_gold",
+      "question": "기지 보관함에서 실제 수령한 금",
+      "source_events": [
+        "resource_collected"
+      ],
+      "analysis_unit": "entity ID declared in calculation; no joined raw-row counts",
+      "filter": "default human/playtest; QA automation explicitly selected separately",
+      "numerator": "gold 실제 after-before 합",
+      "denominator": "해당 없음: SUM",
+      "unit": "gold",
+      "window": "explicit UTC [start,end) run-start cohort; same-session monotonic wall time includes pause/background",
+      "empty": "ratio/mean/duration denominator 0 -> null; empty COUNT -> 0",
+      "limitations": [
+        "unresolved is not loss",
+        "association is not causal impact",
+        "QA is not human performance"
+      ],
+      "calculation": {
+        "kind": "sum",
+        "event": "resource_collected",
+        "where": {
+          "params.resource_id": "gold"
+        },
+        "field": "params.amount"
+      }
+    },
+    {
+      "id": "paid_upgrades",
+      "question": "실제 무공을 소비한 강화 수",
+      "source_events": [
+        "upgrade_committed"
+      ],
+      "analysis_unit": "entity ID declared in calculation; no joined raw-row counts",
+      "filter": "default human/playtest; QA automation explicitly selected separately",
+      "numerator": "성공한 강화 event_id 수",
+      "denominator": "해당 없음: COUNT",
+      "unit": "count",
+      "window": "explicit UTC [start,end) run-start cohort; same-session monotonic wall time includes pause/background",
+      "empty": "ratio/mean/duration denominator 0 -> null; empty COUNT -> 0",
+      "limitations": [
+        "unresolved is not loss",
+        "association is not causal impact",
+        "QA is not human performance"
+      ],
+      "calculation": {
+        "kind": "count",
+        "event": "upgrade_committed",
+        "distinct_by": [
+          "event_id"
+        ]
+      }
+    },
+    {
+      "id": "battle_duration_ms",
+      "question": "해결 전투 시간 중앙값",
+      "source_events": [
+        "run_started",
+        "run_ended"
+      ],
+      "analysis_unit": "entity ID declared in calculation; no joined raw-row counts",
+      "filter": "default human/playtest; QA automation explicitly selected separately",
+      "numerator": "같은 세션 종료시각-시작시각",
+      "denominator": "해결 전투 쌍 수",
+      "unit": "ms",
+      "window": "explicit UTC [start,end) run-start cohort; same-session monotonic wall time includes pause/background",
+      "empty": "ratio/mean/duration denominator 0 -> null; empty COUNT -> 0",
+      "limitations": [
+        "unresolved is not loss",
+        "association is not causal impact",
+        "QA is not human performance"
+      ],
+      "calculation": {
+        "kind": "duration",
+        "start_event": "run_started",
+        "end_event": "run_ended",
+        "statistic": "median"
+      }
+    }
+  ],
+  "pivots": [
+    {
+      "id": "battle_win_rate_by_mode",
+      "question": "공격/방어 전투 승리 비율 by declared mode/build",
+      "source_metrics": [
+        "battle_win_rate"
+      ],
+      "rows": [
+        "params.mode_id"
+      ],
+      "columns": [
+        "build_id"
+      ],
+      "values": [
+        "battle_win_rate"
+      ],
+      "filters": [
+        "human/playtest by default; QA explicit"
+      ]
+    },
+    {
+      "id": "earned_gold_per_battle_by_mode",
+      "question": "종료 시 실제 전투 보상 금 평균 by declared mode/build",
+      "source_metrics": [
+        "earned_gold_per_battle"
+      ],
+      "rows": [
+        "params.mode_id"
+      ],
+      "columns": [
+        "build_id"
+      ],
+      "values": [
+        "earned_gold_per_battle"
+      ],
+      "filters": [
+        "human/playtest by default; QA explicit"
+      ]
+    },
+    {
+      "id": "collected_gold_by_mode",
+      "question": "기지 보관함에서 실제 수령한 금 by declared mode/build",
+      "source_metrics": [
+        "collected_gold"
+      ],
+      "rows": [
+        "params.mode_id"
+      ],
+      "columns": [
+        "build_id"
+      ],
+      "values": [
+        "collected_gold"
+      ],
+      "filters": [
+        "human/playtest by default; QA explicit"
+      ]
+    },
+    {
+      "id": "paid_upgrades_by_mode",
+      "question": "실제 무공을 소비한 강화 수 by declared mode/build",
+      "source_metrics": [
+        "paid_upgrades"
+      ],
+      "rows": [
+        "params.mode_id"
+      ],
+      "columns": [
+        "build_id"
+      ],
+      "values": [
+        "paid_upgrades"
+      ],
+      "filters": [
+        "human/playtest by default; QA explicit"
+      ]
+    },
+    {
+      "id": "battle_duration_ms_by_mode",
+      "question": "해결 전투 시간 중앙값 by declared mode/build",
+      "source_metrics": [
+        "battle_duration_ms"
+      ],
+      "rows": [
+        "params.mode_id"
+      ],
+      "columns": [
+        "build_id"
+      ],
+      "values": [
+        "battle_duration_ms"
+      ],
+      "filters": [
+        "human/playtest by default; QA explicit"
+      ]
+    }
+  ],
+  "implementation_plan": [
+    "Reuse shared bounded local adapter; no network SDK",
+    "Collect accepted lifecycle/core action/result at source hooks",
+    "Compare isolated actual runtime JSONL with offline metric/pivot output",
+    "Document remaining offered-opportunity/economy instrumentation as proposed",
+    "Deliver existing supported build and verify exact runtime payload"
+  ],
+  "validation_cases": [
+    "shared core18 checks",
+    "Actual MetricsFlowTests final1/1: collect25, before+delta=after, start battle, paid upgrade once/reject insufficient repeat, terminal once despite duplicate",
+    "raw fixture reason and ClearFailure scenario not exported"
+  ],
+  "limitations": [
+    "현재 5개 계산 가능한 지표. 선택지 제공 분모/정찰 선택률/전체 경제원장은 후속 제안",
+    "BuildCurrentRaidForecast의 ClearFailure는 가정 계산이므로 실제 손실로 기록하지 않음",
+    "earned_gold는 보상 카운터이며 순이익·저장 정산 증거 아님",
+    "제어 QA는 저장 자원25/무공1을 넣고 EndGame을 호출했음. 인간 성과·실제 완주 수치 아님",
+    "소스/QA 검증과 새 최종 실행파일 전달은 분리 표기"
+  ],
+  "proposed_followups": [
+    "battle_win",
+    "battle_earned_gold",
+    "production_collection",
+    "scout_pick"
+  ],
+  "runtime_vendor": [
+    {
+      "source": "C:/work/project-resume/tools/game-metrics/adapters/unity/GameMetrics.cs",
+      "destination": "Assets/_Game/Scripts/Metrics/GameMetrics.cs",
+      "version": "1.0.0-quota-sidecar",
+      "sha256": "7ee9f51094fdfce887eebcf31cc83454bca55890263e92dd5489f1ef35a0b33f"
+    },
+    {
+      "source": "C:/work/project-resume/tools/game-metrics/adapters/unity/UnityMetrics.cs",
+      "destination": "Assets/_Game/Scripts/Metrics/UnityMetrics.cs",
+      "version": "1.0.0-quota-sidecar",
+      "sha256": "e8a71be6f28cb17fe48b8255a1db65558be2006fb0cad1677c320d7a1b00a3b5"
+    }
+  ],
+  "verification": {
+    "qa_log": "D:/CodexBuilds/current/game-metrics-15-final-qa/telemetry/game-15/03c317ae-c9de-4758-8b9d-00d243028578.jsonl",
+    "pivots": "D:/CodexBuilds/current/game-metrics-15-final-qa/pivots",
+    "tests": "shared core18 + isolated final PlayMode MetricsFlowTests1/1",
+    "build": "Existing Unity build entrypoint passed; 142 runtime files matched final SHA-256",
+    "final_executable": "D:/CodexOutputs/MadDragon/MadDragon.exe",
+    "final_executable_sha256": "f5f73d8616a2500e0fb0223d83774e2d7f6a74c1bbdad772f4fefc9bf5812036",
+    "runtime_manifest": "D:/CodexOutputs/MadDragon/build-manifest.json",
+    "assembly_sha256": "a3b0dfa8e3f1936266a2979939a66ae5ea41382b4ca2fd0ae6b715d80e9d5828"
+  },
+  "build_id": "metrics-15-20261121-v2"
+}

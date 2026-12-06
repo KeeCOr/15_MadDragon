@@ -1,0 +1,87 @@
+{
+  "project": "15_MD",
+  "date": "2026-11-04",
+  "source": "C:\\work\\project-resume\\games\\15_MD",
+  "tracks": [
+    {
+      "duration": 51.2,
+      "render_cycle_seconds": 51.2,
+      "notes_per_cycle": 1040,
+      "tempo_us": 400000,
+      "cycle_beats": 128.0,
+      "composition_revision": 2,
+      "project": "15_MD",
+      "track_id": "15_MD",
+      "title": "붉은 날개",
+      "identity": "기지·병력 실시간 전략·디스토션 기타와 공격적인 탐",
+      "bpm": 150,
+      "meter_quarter_beats": 4,
+      "hook_scale_degrees": [
+        0,
+        1,
+        0,
+        4,
+        3,
+        1,
+        -1,
+        0
+      ],
+      "hook_rhythm": [
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        4,
+        4
+      ],
+      "instruments_gm_zero_based": [
+        30,
+        48
+      ],
+      "mode": "phrygian",
+      "tonic_midi": 52,
+      "ogg": "D:\\CodexWork\\20261104-game-bgm\\rendered\\15_MD.ogg",
+      "midi": "D:\\CodexWork\\20261104-game-bgm\\rendered\\15_MD.mid",
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 2257920,
+      "peak": 0.3388613164424896,
+      "rms": 0.054991625249385834,
+      "seam_step": 0.0019570961594581604,
+      "sha256": "a15e551b09ca3e06d4bf84509732a0a7ac2ebda77eaa631b15e7fb46dd778013",
+      "loudness_pre_normalization": {
+        "input_i": "-28.48",
+        "input_tp": "-16.96",
+        "input_lra": "2.20",
+        "input_thresh": "-38.48",
+        "output_i": "-20.50",
+        "output_tp": "-9.29",
+        "output_lra": "1.60",
+        "output_thresh": "-30.50",
+        "normalization_type": "dynamic",
+        "target_offset": "-0.50"
+      },
+      "composition": "Original MIDI leitmotif and arrangement; rendered with GeneralUser GS 2.0.3 and FluidSynth 2.6.2.",
+      "soundfont_license_url": "https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt",
+      "auditory_review": "not verified; signal and asset checks only"
+    }
+  ],
+  "installed_assets": [
+    {
+      "track_id": "15_MD",
+      "path": "Assets/Resources/Music/identity-theme.ogg",
+      "before_sha256": null,
+      "before_bytes": null,
+      "sha256": "a15e551b09ca3e06d4bf84509732a0a7ac2ebda77eaa631b15e7fb46dd778013",
+      "bytes": 915946,
+      "duration": 51.2,
+      "title": "붉은 날개"
+    }
+  ],
+  "playback": "new persistent owner",
+  "verification": "media decoded and measured; game-specific tests recorded separately",
+  "executable_updated": false,
+  "perceptual_identification": "unverified; requires blind listening"
+}

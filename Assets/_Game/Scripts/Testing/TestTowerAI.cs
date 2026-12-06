@@ -3,6 +3,7 @@
 using UnityEngine;
 using MedievalRTS.Units;
 using MedievalRTS.Buildings;
+using MedievalRTS.Feedback;
 
 namespace MedievalRTS.Testing
 {
@@ -51,6 +52,7 @@ namespace MedievalRTS.Testing
 
             if (nearest != null)
             {
+                if (damage > 0) BattleFeedback.Emit(BattleCue.Attack, nearest.transform.position, transform.position + Vector3.up * 2);
                 nearest.TakeDamage(damage);
                 _timer = attackCooldown;
             }

@@ -30,9 +30,9 @@ namespace MedievalRTS.UI
 
             return new BattleHudStatus
             {
-                TimeText = $"TIME  {seconds}s",
-                ObjectiveText = $"OBJECTIVE  BASE HP  {hp:n0}",
-                RewardText = $"REWARD  +{gold:n0}G  +{honor:n0} HONOR",
+                TimeText = $"남은 시간  {seconds / 60:00}:{seconds % 60:00}",
+                ObjectiveText = $"목표 성 체력  {hp:n0}",
+                RewardText = $"획득  +{gold:n0}G  +{honor:n0} 무공",
                 TimeTone = seconds <= 10
                     ? BattleTimeTone.Critical
                     : seconds <= 30 ? BattleTimeTone.Warning : BattleTimeTone.Stable

@@ -71,6 +71,8 @@ namespace MedievalRTS.Units
         {
             if (_target == null) return;
 
+            _unit.PlayAttackAnimation();
+
             var targetUnit = _target.GetComponent<Unit>();
             if (targetUnit != null) { targetUnit.TakeDamage(_unit.EffectiveDamage); return; }
 

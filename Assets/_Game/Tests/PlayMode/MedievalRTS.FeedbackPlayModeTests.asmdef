@@ -1,0 +1,1 @@
+{"name":"MedievalRTS.FeedbackPlayModeTests","references":["MedievalRTS.Runtime"],"optionalUnityReferences":["TestAssemblies"],"includePlatforms":[],"excludePlatforms":[],"autoReferenced":false,"defineConstraints":["UNITY_INCLUDE_TESTS"]}
