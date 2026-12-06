@@ -89,3 +89,8 @@ learning_result=applied; foundation_result=reused. 실제기존빌드/profile/QA
 
 - 현재 정본 1,933파일에서 동일 바이트를 찾지 못한 `Flames_A.psd`, `Smoke_A.psd`, `Smoke_B.psd`, `TT_RTS_Banner_Texture.psd` 4종의 GUID가 기존 재질 4개에 남아 있었다. 중복본을 새로 만들지 않고 해당 HEAD 원본과 `.meta` 8파일만 원래 경로에 복구했다. 모든 복구 바이트의 SHA-256이 HEAD와 일치하고 기존 재질은 바뀌지 않았다.
 - 근거: `D:/CodexBuilds/tasks/presentation-implementation-20261205/git-drive-20261206/mad-dragon-referenced-resource-repair.json`. 소스 참조 복구 확인이며 이번 단계에서 Unity 실행·재빌드·새 실행본 검증을 수행하지 않았다. 앞선 0.6.5 최종 실행 검증의 범위를 확대하지 않는다.
+
+
+## 2026-12-06 최신 실제 자원 결과 실행본 0.6.6 검증
+
+이미 승인·커밋된 실제 전투 자원 장부와 결과 패널을 현재 저장된 씬에서 다시 빌드했다. 실제 보유/저장 자원의 전투 전후 값·증감·잔액과 가정된 다음 습격 예측을 분리한다. 고유 GUID 참조가 남고 대체 동일 바이트가 없던 기존 PSD4개와 meta4개는 이전 HEAD의 정확한 바이트로 복원한 상태다. 신규 게임 규칙/유닛/밸런스/아트는 추가 변경하지 않았다. 버전0.6.6과 기존 명시적 결과 QA에만 실제 장부 텍스트·관측 잔액 검증/증거를 보완했다. 정본1906개 입력을 전용 빌드 입력과 대조하고, 설치된 정확한 Unity2022.3.62f3/기존 잠긴4패키지·32기본 모듈을 사용했다. 설치·업데이트·외부 registry 통신은 없다. Edit81개 통과. 첫 Edit 종료에서 일시적인 소유 자식 신원 수렴 실패로 원래 guard는 실패했으며 보존한다. 2회 완전한 새 프로세스 스냅샷·해당 명명 job 부재·리스너0으로 별도 현재 종료를 입증했고 누락된 기존 lock sidecar를 복사해 로컬 패키지 감사도 확인했다. 저장 씬 빌드와 후보/실제 표준 실행본은 원래 엄격 guard 종료를 통과했다. 후보·표준본 각각 기존 출전/실제 이동 뒤 명시적 QA 치명타 승리·패배 fixture로 실제 결과 패널의 Wallet/Stored 전후 행, 기존 실제 획득·다음 습격 분리, 텍스트 컨테이너 적합, 음소거를 확인했다. 통제한 치명타 결과는 자연 승리/패배나 전체 캠페인 인증이 아니다. 숨김/nographics 검증이며 사람의 GPU 화면·청감·재미·학습/장기 플레이는 미검증이다. 전체 최종147개 파일/런타임142개 해시 일치. 실행기 SHA-256 f5f73d8616a2500e0fb0223d83774e2d7f6a74c1bbdad772f4fefc9bf5812036(Unity 공용 실행기), 실제 게임 DLL SHA-256 43a3aed2f75615bf36488e6272ad213ee21e553af5a9f59641641fc98e3b6d73, payload SHA-256 01787140561485e2fedbfad7cf0bc06cd830ec86c996b69c28a444fc49203603. 이전 전체 최종본은 별도 보존했다. 근거: D:/CodexBuilds/tasks/presentation-implementation-20261205/git-drive-20261206/15-new/root-closeout-check.json.

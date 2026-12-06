@@ -7,8 +7,8 @@ using UnityEngine.UI;
 
 namespace MedievalRTS.UI {
  public static class NpcAdvisorVerification {
-  [Serializable] sealed class Evidence {public bool passed;public string version,executable,dataPath,profile,phase,error;public int stage;public string[] checks;}
-  static string phase;static readonly System.Collections.Generic.List<string> checks=new System.Collections.Generic.List<string>();
+  [Serializable] sealed class Evidence {public bool passed;public string version,executable,dataPath,profile,phase,error;public int stage;public string[] checks;public string actualResultBody;}
+  static string phase;static string actualResultBody;static readonly System.Collections.Generic.List<string> checks=new System.Collections.Generic.List<string>();
   static void Check(bool ok,string label){if(!ok)throw new Exception(label);checks.Add(label);}
   static Button Button(string name){return UnityEngine.Object.FindObjectsOfType<Button>().FirstOrDefault(b=>b.gameObject.name==name&&b.isActiveAndEnabled);}
   static IEnumerator Wait(Func<bool> ready,float seconds,string message){float end=Time.realtimeSinceStartup+seconds;while(!ready()){if(Time.realtimeSinceStartup>end)throw new TimeoutException(message);yield return null;}}
@@ -74,10 +74,20 @@ namespace MedievalRTS.UI {
    Check(body.text.Contains("Battle losses: not recorded")&&body.text.Contains("Next raid forecast")&&body.text.Contains("Assumption: clear defeat")&&body.text.Contains("Estimated")&&!body.text.Contains("resources lost:"),"actual result and assumed next-raid losses are separated");
    Check(body.text.Contains("Earned gold: +"+(int)Get("_earnedGold")+"G")&&body.text.Contains("Earned valor: +"+(int)Get("_earnedValor")),"result uses actual earned counters");
    Check(owned.Get(MedievalRTS.Economy.ResourceType.Gold)-goldBefore==(int)Get("_earnedGold")-earnedBefore&&storage.Stored.Get(MedievalRTS.Economy.ResourceType.Gold)>=storedBefore,"forecast does not deduct wallet or storage at terminal condition");
+   actualResultBody=body.text;
+   Check(body.text.Contains("Actual battle resource change")&&!body.text.Contains("Actual battle resource record: unavailable."),"current live result displays available battle resource ledger");
+   var beforeWallet=(MedievalRTS.Economy.ResourceWallet)Get("_battleStartOwnedResources");
+   var beforeStored=(MedievalRTS.Economy.ResourceWallet)Get("_battleStartStoredResources");
+   foreach(MedievalRTS.Economy.ResourceType type in Enum.GetValues(typeof(MedievalRTS.Economy.ResourceType))){
+    foreach(var row in new[]{Tuple.Create("Wallet",beforeWallet.Get(type),owned.Get(type)),Tuple.Create("Stored",beforeStored.Get(type),storage.Stored.Get(type))}){
+     if(row.Item2==0&&row.Item3==0)continue;int delta=row.Item3-row.Item2;string signed=delta>=0?"+"+delta:delta.ToString();
+     Check(body.text.Contains(row.Item1+" "+type+": "+row.Item2+" "+signed+" = "+row.Item3),"live "+row.Item1+" "+type+" ledger matches observed before/after balances");
+    }
+   }
    Canvas.ForceUpdateCanvases();Check(body.preferredHeight<=body.rectTransform.rect.height+1,"result body fits its live text container");
    Check(AudioListener.volume==0,"QA listener remains muted across actual result");
   }
-  public static void Finish(bool passed,string error){if(string.IsNullOrEmpty(phase))phase="actions";Directory.CreateDirectory(NpcAdvisor.PrivateRoot);var result=new Evidence{passed=passed,version=Application.version,executable=System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName,dataPath=Application.dataPath,profile=NpcAdvisor.PrivateRoot,phase=phase,error=error,stage=NpcAdvisor.Instance.Progress.Stage,checks=checks.ToArray()};File.WriteAllText(Path.Combine(NpcAdvisor.PrivateRoot,"npc-verify-"+phase+".json"),JsonUtility.ToJson(result,true));Debug.Log("NPC_FINAL_QA "+JsonUtility.ToJson(result));Application.Quit(passed?0:1);}
+  public static void Finish(bool passed,string error){if(string.IsNullOrEmpty(phase))phase="actions";Directory.CreateDirectory(NpcAdvisor.PrivateRoot);var result=new Evidence{passed=passed,version=Application.version,executable=System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName,dataPath=Application.dataPath,profile=NpcAdvisor.PrivateRoot,phase=phase,error=error,stage=NpcAdvisor.Instance.Progress.Stage,checks=checks.ToArray(),actualResultBody=actualResultBody};File.WriteAllText(Path.Combine(NpcAdvisor.PrivateRoot,"npc-verify-"+phase+".json"),JsonUtility.ToJson(result,true));Debug.Log("NPC_FINAL_QA "+JsonUtility.ToJson(result));Application.Quit(passed?0:1);}
  }
 }
 
